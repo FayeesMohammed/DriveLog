@@ -1,5 +1,15 @@
 import http from 'node:http';
 import {
+  loadEnvLocal,
+  PersistentAuthStore,
+  signSessionCookie,
+  verifySessionCookie,
+  callAiDrivingCoach,
+  generateAiMockTestQuestions,
+} from './auth-and-ai.mjs';
+loadEnvLocal();
+const authStore = new PersistentAuthStore();
+import {
   AccountStatus,
   AnalyticsDatePreset,
   AnalyticsExportFormat,
@@ -727,6 +737,161 @@ async function readJsonBody(req) {
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', `http://localhost:${port}`);
+    const sessionUser = verifySessionCookie(req, authStore);
+
+    if (req.method === 'GET' && url.pathname === '/api/auth/session') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ authenticated: Boolean(sessionUser), user: sessionUser }));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/auth/login') {
+      const body = await readJsonBody(req);
+      const result = authStore.authenticate(body.username, body.password, body.portal);
+      if (!result.ok) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: result.error }));
+        return;
+      }
+      const cookie = signSessionCookie(result.user);
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Set-Cookie': `df_session=${cookie}; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800`,
+      });
+      res.end(JSON.stringify({ user: result.user }));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/auth/logout') {
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Set-Cookie': 'df_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0',
+      });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/auth/users') {
+      if (!sessionUser || !['admin', 'office'].includes(sessionUser.role)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Admin or Office access required' }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ users: authStore.users.map((u) => authStore.sanitize(u)) }));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/auth/provision') {
+      if (!sessionUser || !['admin', 'office'].includes(sessionUser.role)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Admin or Office access required' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const user = authStore.provisionUser(body);
+      res.writeHead(201, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ user }));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/auth/reset-password') {
+      if (!sessionUser || !['admin', 'office'].includes(sessionUser.role)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Admin or Office access required' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const user = authStore.resetPassword(body);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ user }));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/auth/change-credentials') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const user = authStore.changeOwnCredentials({
+        userId: sessionUser.id,
+        currentPassword: body.currentPassword,
+        newUsername: body.newUsername,
+        newPassword: body.newPassword,
+      });
+      const cookie = signSessionCookie(user);
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Set-Cookie': `df_session=${cookie}; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800`,
+      });
+      res.end(JSON.stringify({ user }));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/admin/guard-check') {
+      if (!sessionUser || sessionUser.role !== 'admin') {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Admin / Owner only' }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/ai-coach') {
+      if (!sessionUser || !['learner', 'admin'].includes(sessionUser.role)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Learner portal access required' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const result = await callAiDrivingCoach({
+        message: body.message,
+        history: body.history,
+        learnerContext: body.learnerContext,
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(result));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/mock-test/generate') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const result = await generateAiMockTestQuestions({ count: Number(body.count || 5) });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(result));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/sos') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      res.writeHead(201, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        id: 'sos-' + Date.now(),
+        triggeredBy: sessionUser.full_name,
+        role: sessionUser.role,
+        type: body.type || 'OTHER',
+        note: body.note || '',
+        lat: body.lat ?? null,
+        lng: body.lng ?? null,
+        createdAt: new Date().toISOString(),
+      }));
+      return;
+    }
+
     if (req.method === 'GET' && url.pathname === '/') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(html);
@@ -734,7 +899,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && url.pathname === '/api/bootstrap') {
-      const roleKey = (url.searchParams.get('role') || 'ADMIN').toUpperCase();
+      const rawRole = (url.searchParams.get('role') || 'ADMIN').toUpperCase();
+      const roleKey = rawRole === 'LEARNER' ? 'STUDENT' : rawRole;
       const ctx = state.ctxByRole[roleKey] || state.ctxByRole.ADMIN;
       const preset = url.searchParams.get('preset') || AnalyticsDatePreset.THIS_MONTH;
 

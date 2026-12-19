@@ -1,0 +1,1963 @@
+export const INTERACTIONS_SCRIPT = `
+  const NAV_CONFIG = {
+    ADMIN: [
+      { group: 'Overview', items: [{ id: 'dashboard', label: 'Executive Overview', icon: '📊' }] },
+      { group: 'School Operations', items: [
+        { id: 'enquiries', label: 'Enquiries & Trials', icon: '📋' },
+        { id: 'students', label: 'Learners', icon: '🎓' },
+        { id: 'instructors', label: 'Instructors', icon: '🧑‍🏫' },
+        { id: 'courses', label: 'Courses & Pricing', icon: '📘' },
+      ]},
+      { group: 'Resources', items: [
+        { id: 'scheduling', label: 'Scheduling & Calendar', icon: '📅' },
+        { id: 'tracking', label: 'Pickup & Drop Tracking', icon: '📍' },
+        { id: 'fleet', label: 'Fleet & Vehicles', icon: '🚗' },
+      ]},
+      { group: 'Licensing & Tests', items: [
+        { id: 'licence', label: 'Licence & Official Tests', icon: '🪪' },
+      ]},
+      { group: 'Finance & Payroll', items: [
+        { id: 'finance', label: 'Invoices, UPI QR & Expenses', icon: '🧾' },
+        { id: 'payroll', label: 'Instructor Payroll', icon: '💳' },
+      ]},
+      { group: 'Inbox', items: [
+        { id: 'notifications', label: 'Notifications', icon: '🔔', badge: true },
+      ]},
+    ],
+    INSTRUCTOR: [
+      { group: 'Instructor Workspace', items: [
+        { id: 'dashboard', label: 'My Today & Overview', icon: '📊' },
+        { id: 'scheduling', label: 'My Lesson Schedule', icon: '📅' },
+        { id: 'tracking', label: 'Pickup & Drop Tracking', icon: '📍' },
+        { id: 'students', label: 'My Assigned Learners', icon: '🎓' },
+        { id: 'fleet', label: 'Assigned Vehicles', icon: '🚗' },
+        { id: 'payroll', label: 'My Payslips', icon: '💳' },
+        { id: 'notifications', label: 'Notifications', icon: '🔔', badge: true },
+        { id: 'security', label: 'Account & Security', icon: '🔐' },
+      ]},
+    ],
+    OFFICE: [
+      { group: 'Office Operations', items: [
+        { id: 'dashboard', label: 'Office Operations Desk', icon: '🗂️' },
+        { id: 'enquiries', label: 'Enquiries & Trials', icon: '📋' },
+        { id: 'students', label: 'Learners', icon: '🎓' },
+        { id: 'instructors', label: 'Instructors', icon: '🧑‍🏫' },
+      ]},
+      { group: 'Scheduling & Fleet', items: [
+        { id: 'scheduling', label: 'Scheduling & Calendar', icon: '📅' },
+        { id: 'tracking', label: 'Pickup & Drop Tracking', icon: '📍' },
+        { id: 'fleet', label: 'Fleet & Vehicles', icon: '🚗' },
+        { id: 'licence', label: 'Licence & Official Tests', icon: '🪪' },
+      ]},
+      { group: 'Front-Desk Finance', items: [
+        { id: 'finance', label: 'Fee Collection & Proofs', icon: '🧾' },
+        { id: 'notifications', label: 'Notifications', icon: '🔔', badge: true },
+      ]},
+    ],
+    LEARNER: [
+      { group: 'LEARNER PORTAL', items: [
+        { id: 'dashboard', label: 'My Learning Hub', icon: '📊' },
+        { id: 'scheduling', label: 'My Bookings & Self-Book', icon: '📅' },
+        { id: 'tracking', label: 'Pickup & Drop Tracking', icon: '📍' },
+        { id: 'courses', label: 'My Course & Fee Log', icon: '📘' },
+        { id: 'mocktest', label: 'LL Study & RTO Mock Test', icon: '📝' },
+        { id: 'testguide', label: 'Test Guide & Do\\'s / Don\\'ts', icon: '📋' },
+        { id: 'finance', label: 'My Fees, Payments & Receipts', icon: '🧾' },
+        { id: 'notifications', label: 'Notifications', icon: '🔔', badge: true },
+        { id: 'security', label: 'Account & Security', icon: '🔐' },
+      ]},
+    ],
+  };
+
+  function toast(msg, type) {
+    const el = document.createElement('div');
+    el.className = 'toast ' + (type || '');
+    el.textContent = msg;
+    document.getElementById('toast-stack').appendChild(el);
+    setTimeout(() => el.remove(), 3600);
+  }
+
+  function openModal(id) {
+    document.getElementById(id).classList.add('open');
+  }
+  function closeModal(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('open');
+  }
+  function closeDynamicModal() {
+    closeModal('dynamic-modal');
+  }
+  function showDynamicModal(title, bodyHtml, large) {
+    const modal = document.getElementById('dynamic-modal-box');
+    modal.className = 'modal' + (large ? ' modal-lg' : '');
+    document.getElementById('dynamic-modal-title').textContent = title;
+    document.getElementById('dynamic-modal-body').innerHTML = bodyHtml;
+    openModal('dynamic-modal');
+  }
+
+  function toggleMobileNav(open) {
+    document.getElementById('sidebar').classList.toggle('mobile-open', open);
+    document.getElementById('drawer-backdrop').classList.toggle('open', open);
+  }
+  function handleNavToggle() {
+    if (window.innerWidth < 768) {
+      toggleMobileNav(!document.getElementById('sidebar').classList.contains('mobile-open'));
+    } else {
+      document.getElementById('sidebar').classList.toggle('collapsed');
+    }
+  }
+
+  function renderSidebar() {
+    const groups = NAV_CONFIG[appState.role] || NAV_CONFIG.ADMIN;
+    const unread = getUnreadCountForRole(appState.role);
+    const portalTag = appState.role === 'ADMIN'
+      ? 'ADMIN / OWNER PORTAL'
+      : appState.role === 'OFFICE'
+      ? 'OFFICE PORTAL'
+      : appState.role === 'INSTRUCTOR'
+      ? 'INSTRUCTOR WORKSPACE'
+      : 'LEARNER PORTAL';
+    const tagEl = document.getElementById('portal-tag');
+    if (tagEl) tagEl.textContent = portalTag;
+
+    const resetWrap = document.getElementById('demo-reset-wrap');
+    if (resetWrap) resetWrap.style.display = appState.role === 'ADMIN' ? 'block' : 'none';
+
+    const html = groups.map((g) =>
+      '<div class="nav-group-title">' + esc(g.group) + '</div>' +
+      g.items.map((it) =>
+        '<button class="nav-btn ' + (appState.page === it.id ? 'active' : '') + '" onclick="navigate(\\'' + it.id + '\\')">' +
+          '<span class="nav-icon">' + it.icon + '</span>' +
+          '<span class="nav-label">' + esc(it.label) + '</span>' +
+          (it.badge ? '<span class="nav-badge" id="nav-notif-badge" style="display:' + (unread > 0 ? 'inline-block' : 'none') + '">' + unread + '</span>' : '') +
+        '</button>'
+      ).join('')
+    ).join('');
+    document.getElementById('sidebar-nav').innerHTML = html;
+  }
+
+  function navigate(page) {
+    appState.page = page;
+    appState.searchQuery = '';
+    toggleMobileNav(false);
+    document.getElementById('notif-popover').classList.remove('open');
+    saveState();
+    renderAll();
+  }
+
+  function setPreset(preset) {
+    appState.preset = preset;
+    saveState();
+    renderPage();
+  }
+
+  function renderPage() {
+    const root = document.getElementById('main-content');
+    const u = window.__authUser;
+    const roleLabelEl = document.getElementById('topbar-role-label');
+    const userLabelEl = document.getElementById('topbar-user-label');
+    const avatar = document.getElementById('role-avatar');
+    if (avatar) avatar.textContent = appState.role === 'ADMIN' ? 'AD' : appState.role === 'OFFICE' ? 'OF' : appState.role === 'INSTRUCTOR' ? 'IN' : 'LR';
+    if (roleLabelEl) roleLabelEl.textContent = fmtEnum(appState.role);
+    if (userLabelEl && u) userLabelEl.textContent = u.full_name + ' (@' + u.username + ')';
+
+    const aiFab = document.getElementById('ai-coach-fab');
+    if (aiFab) aiFab.style.display = appState.role === 'LEARNER' ? 'inline-flex' : 'none';
+    const sosBtn = document.getElementById('sos-topbar-btn');
+    if (sosBtn) sosBtn.style.display = (appState.role === 'INSTRUCTOR' || appState.role === 'LEARNER') ? 'inline-flex' : 'none';
+    if (appState.role !== 'LEARNER') {
+      const panel = document.getElementById('ai-chat-panel');
+      if (panel) panel.classList.remove('open');
+    }
+
+    const groups = NAV_CONFIG[appState.role] || NAV_CONFIG.ADMIN;
+    let pageLabel = appState.page;
+    groups.forEach((g) => g.items.forEach((it) => { if (it.id === appState.page) pageLabel = it.label; }));
+    const roleName = fmtEnum(appState.role);
+    document.getElementById('breadcrumbs').innerHTML = '<span>DriveFlow</span> / <span>' + esc(roleName) + '</span> / <strong>' + esc(pageLabel) + '</strong>';
+
+    if (appState.role === 'ADMIN') {
+      if (appState.page === 'dashboard') root.innerHTML = renderAdminDashboard();
+      else if (appState.page === 'enquiries') root.innerHTML = renderAdminEnquiries();
+      else if (appState.page === 'students') root.innerHTML = renderAdminLearners();
+      else if (appState.page === 'instructors') root.innerHTML = renderAdminInstructors();
+      else if (appState.page === 'courses') root.innerHTML = renderAdminCourses();
+      else if (appState.page === 'scheduling') root.innerHTML = renderAdminScheduling();
+      else if (appState.page === 'tracking') root.innerHTML = renderGpsTrackingPage();
+      else if (appState.page === 'fleet') root.innerHTML = renderAdminFleet();
+      else if (appState.page === 'licence') root.innerHTML = renderAdminLicence();
+      else if (appState.page === 'finance') root.innerHTML = renderAdminFinance();
+      else if (appState.page === 'payroll') root.innerHTML = renderAdminPayroll();
+      else if (appState.page === 'notifications') root.innerHTML = renderNotificationsPage();
+      else root.innerHTML = renderAdminDashboard();
+    } else if (appState.role === 'OFFICE') {
+      if (appState.page === 'dashboard') root.innerHTML = renderOfficeDashboard();
+      else if (appState.page === 'enquiries') root.innerHTML = renderAdminEnquiries();
+      else if (appState.page === 'students') root.innerHTML = renderAdminLearners();
+      else if (appState.page === 'instructors') root.innerHTML = renderAdminInstructors();
+      else if (appState.page === 'scheduling') root.innerHTML = renderAdminScheduling();
+      else if (appState.page === 'tracking') root.innerHTML = renderGpsTrackingPage();
+      else if (appState.page === 'fleet') root.innerHTML = renderAdminFleet();
+      else if (appState.page === 'licence') root.innerHTML = renderAdminLicence();
+      else if (appState.page === 'finance') root.innerHTML = renderAdminFinance();
+      else if (appState.page === 'notifications') root.innerHTML = renderNotificationsPage();
+      else root.innerHTML = renderOfficeDashboard();
+    } else if (appState.role === 'INSTRUCTOR') {
+      if (appState.page === 'dashboard') root.innerHTML = renderInstructorDashboard();
+      else if (appState.page === 'scheduling') root.innerHTML = renderInstructorSchedule();
+      else if (appState.page === 'tracking') root.innerHTML = renderGpsTrackingPage();
+      else if (appState.page === 'students') root.innerHTML = renderInstructorLearners();
+      else if (appState.page === 'fleet') root.innerHTML = renderInstructorVehicles();
+      else if (appState.page === 'payroll') root.innerHTML = renderInstructorPayslips();
+      else if (appState.page === 'notifications') root.innerHTML = renderNotificationsPage();
+      else if (appState.page === 'security') root.innerHTML = renderAccountSecurityPage();
+      else root.innerHTML = renderInstructorDashboard();
+    } else {
+      if (appState.page === 'dashboard') root.innerHTML = renderLearnerDashboard();
+      else if (appState.page === 'scheduling') root.innerHTML = renderLearnerBookings();
+      else if (appState.page === 'tracking') root.innerHTML = renderGpsTrackingPage();
+      else if (appState.page === 'courses') root.innerHTML = renderLearnerCourse();
+      else if (appState.page === 'mocktest') root.innerHTML = renderLearnerMockHub();
+      else if (appState.page === 'testguide') root.innerHTML = renderTestGuidePage();
+      else if (appState.page === 'finance') root.innerHTML = renderLearnerFinance();
+      else if (appState.page === 'notifications') root.innerHTML = renderNotificationsPage();
+      else if (appState.page === 'security') root.innerHTML = renderAccountSecurityPage();
+      else root.innerHTML = renderLearnerDashboard();
+    }
+    syncHeaderBadge();
+    if (appState.page === 'tracking') setTimeout(initLeafletMap, 40);
+  }
+
+  function renderAll() {
+    renderSidebar();
+    renderPage();
+    if (appState.drawer) renderDrawer();
+  }
+
+  // ==================== NOTIFICATION POPOVER & SYNC ====================
+  function toggleNotifPopover() {
+    const pop = document.getElementById('notif-popover');
+    const isOpen = pop.classList.contains('open');
+    if (isOpen) {
+      pop.classList.remove('open');
+      return;
+    }
+    const items = appState.notifications.filter((n) => n.role === appState.role).slice(0, 5);
+    const listEl = document.getElementById('notif-pop-list');
+    listEl.innerHTML = items.length ? items.map((n) =>
+      '<div class="notif-pop-item ' + (n.readStatus === 'UNREAD' ? 'unread' : '') + '" onclick="markOneNotifRead(\\'' + n.id + '\\');navigate(\\'' + (n.targetPage || 'notifications') + '\\')">' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;"><strong>' + esc(n.title) + '</strong><span class="pill ' + (n.priority === 'URGENT' ? 'danger' : 'info') + '">' + fmtEnum(n.priority) + '</span></div>' +
+        '<div class="sub">' + esc(n.body) + '</div>' +
+        '<div class="sub tabular">' + fmtIST(n.createdAtUtc) + '</div>' +
+      '</div>'
+    ).join('') : '<div class="empty-state" style="padding:20px;">All caught up!</div>';
+    pop.classList.add('open');
+  }
+
+  function markOneNotifRead(id) {
+    const n = appState.notifications.find((x) => x.id === id);
+    if (n) n.readStatus = 'READ';
+    saveState();
+    syncHeaderBadge();
+    renderPage();
+  }
+
+  function markAllNotifsRead() {
+    appState.notifications.forEach((n) => {
+      if (n.role === appState.role) n.readStatus = 'READ';
+    });
+    saveState();
+    syncHeaderBadge();
+    toast('All notifications marked read', 'success');
+    renderPage();
+  }
+
+  // ==================== COMMAND PALETTE (⌘K) ====================
+  let cmdResults = [];
+  let cmdSelIdx = 0;
+
+  function openCommandPalette() {
+    openModal('cmd-modal');
+    const inp = document.getElementById('cmd-input');
+    inp.value = '';
+    updateCommandResults('');
+    setTimeout(() => inp.focus(), 40);
+  }
+
+  function updateCommandResults(query) {
+    const q = query.trim().toLowerCase();
+    const list = [];
+    appState.learners.forEach((l) => {
+      if (!q || l.fullName.toLowerCase().includes(q) || l.phone.includes(q)) {
+        list.push({ kind: 'Learner', title: l.fullName, sub: fmtEnum(l.licenceStage), action: () => { navigate('students'); openDrawer('LEARNER', l.id); } });
+      }
+    });
+    appState.vehicles.forEach((v) => {
+      if (!q || v.registrationNumber.toLowerCase().includes(q) || v.model.toLowerCase().includes(q)) {
+        list.push({ kind: 'Vehicle', title: v.registrationNumber, sub: v.make + ' ' + v.model + ' • ' + fmtEnum(v.status), action: () => { navigate('fleet'); openDrawer('VEHICLE', v.id); } });
+      }
+    });
+    appState.invoices.forEach((i) => {
+      if (!q || i.invoiceNumber.toLowerCase().includes(q) || i.title.toLowerCase().includes(q)) {
+        list.push({ kind: 'Invoice', title: i.invoiceNumber, sub: fmtINR(i.grandTotal) + ' • ' + fmtEnum(i.status), action: () => { navigate('finance'); } });
+      }
+    });
+    appState.enquiries.forEach((e) => {
+      if (!q || e.fullName.toLowerCase().includes(q) || e.phone.includes(q)) {
+        list.push({ kind: 'Enquiry', title: e.fullName, sub: fmtEnum(e.status) + ' • ' + e.phone, action: () => { navigate('enquiries'); openDrawer('ENQUIRY', e.id); } });
+      }
+    });
+    cmdResults = list.slice(0, 8);
+    cmdSelIdx = 0;
+    renderCommandResults();
+  }
+
+  function renderCommandResults() {
+    const el = document.getElementById('cmd-results');
+    el.innerHTML = cmdResults.length ? cmdResults.map((r, idx) =>
+      '<div class="cmd-item ' + (idx === cmdSelIdx ? 'selected' : '') + '" onclick="runCommandIndex(' + idx + ')">' +
+        '<div><strong>' + esc(r.title) + '</strong><div class="sub">' + esc(r.sub) + '</div></div>' +
+        '<span class="pill info">' + esc(r.kind) + '</span>' +
+      '</div>'
+    ).join('') : '<div class="empty-state" style="padding:18px;">No matching records found.</div>';
+  }
+
+  function runCommandIndex(idx) {
+    const item = cmdResults[idx];
+    if (item) {
+      closeModal('cmd-modal');
+      item.action();
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      openCommandPalette();
+      return;
+    }
+    if (e.key === 'Escape') {
+      closeModal('cmd-modal');
+      closeDynamicModal();
+      closeDrawer();
+      document.getElementById('notif-popover').classList.remove('open');
+      toggleMobileNav(false);
+    }
+    const cmdOpen = document.getElementById('cmd-modal').classList.contains('open');
+    if (cmdOpen && cmdResults.length) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); cmdSelIdx = (cmdSelIdx + 1) % cmdResults.length; renderCommandResults(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); cmdSelIdx = (cmdSelIdx - 1 + cmdResults.length) % cmdResults.length; renderCommandResults(); }
+      else if (e.key === 'Enter') { e.preventDefault(); runCommandIndex(cmdSelIdx); }
+    }
+  });
+
+  // ==================== SLIDE-OVER DETAIL DRAWERS ====================
+  function openDrawer(type, id) {
+    appState.drawer = { type, id };
+    renderDrawer();
+    document.getElementById('slide-drawer-backdrop').classList.add('open');
+  }
+  function closeDrawer() {
+    appState.drawer = null;
+    document.getElementById('slide-drawer-backdrop').classList.remove('open');
+  }
+
+  function renderDrawer() {
+    if (!appState.drawer) return;
+    const { type, id } = appState.drawer;
+    const titleEl = document.getElementById('drawer-title');
+    const subEl = document.getElementById('drawer-sub');
+    const bodyEl = document.getElementById('drawer-body');
+
+    if (type === 'ENQUIRY') {
+      const e = appState.enquiries.find((x) => x.id === id);
+      if (!e) return closeDrawer();
+      titleEl.textContent = e.fullName;
+      subEl.textContent = fmtEnum(e.source) + ' • ' + e.phone + ' • ' + fmtEnum(e.status);
+      bodyEl.innerHTML = '' +
+        '<div class="card"><h3>Follow-Up Timeline</h3>' +
+          (e.followUps.length ? e.followUps.map((f) => '<div style="padding:8px 0;border-bottom:1px solid var(--border);"><div class="sub tabular">' + fmtIST(f.at) + ' • ' + fmtEnum(f.channel) + '</div><div>' + esc(f.note) + '</div></div>').join('') : '<div class="sub">No follow-ups logged yet.</div>') +
+          '<div style="display:flex;gap:8px;margin-top:10px;">' +
+            '<input class="text-input" id="fu-note-input" style="flex:1;" placeholder="Log call or WhatsApp note..." />' +
+            '<button class="btn btn-sm primary" onclick="addEnquiryFollowUp(\\'' + e.id + '\\')">+ Log Note</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="card"><h3>Digital Admission Signature</h3>' +
+          '<canvas class="sig-canvas" id="enq-sig-canvas" width="460" height="130"></canvas>' +
+          '<div style="display:flex;gap:8px;margin-top:8px;">' +
+            '<button class="btn btn-sm" onclick="clearEnqSignature()">Clear</button>' +
+            '<button class="btn btn-sm primary" onclick="saveEnqSignature(\\'' + e.id + '\\')">Save Signature</button>' +
+          '</div>' +
+          (e.signatureDataUrl ? '<div class="alert-box success" style="margin-top:8px;">✓ Signature captured on file.</div>' : '') +
+        '</div>' +
+        (e.status !== 'CONVERTED' ? '<div class="card"><h3>Convert to Learner (Direct Admission)</h3>' +
+          '<div class="form-group"><label>Active Course Package</label><select class="select-input" id="conv-course">' +
+            appState.courses.filter((c) => c.active === true).map((c) => '<option value="' + c.id + '">' + esc(c.name) + ' (' + fmtINR(c.totalPrice) + ')</option>').join('') +
+          '</select></div>' +
+          '<div class="form-group"><label>Assign Instructor (Gender Filter)</label><select class="select-input" id="conv-inst">' +
+            appState.instructors.map((i) => '<option value="' + i.id + '">' + esc(i.fullName) + ' (' + fmtEnum(i.gender) + ')</option>').join('') +
+          '</select></div>' +
+          '<div class="form-grid">' +
+            '<div class="form-group"><label>Login Username *</label><input class="text-input" id="conv-user" value="' + esc(e.fullName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12)) + '" /></div>' +
+            '<div class="form-group"><label>Initial Password *</label><input class="text-input" id="conv-pass" value="Drive@123" /></div>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button class="btn" onclick="scheduleTrialFromEnquiry(\\'' + e.id + '\\')">Schedule Trial Drive</button>' +
+            '<button class="btn primary" onclick="convertEnquiryToLearner(\\'' + e.id + '\\')">1-Click Convert to Learner</button>' +
+          '</div>' +
+        '</div>' : '<div class="alert-box success">✓ Already converted to active Learner.</div>');
+      setTimeout(initSignatureCanvas, 30);
+    }
+
+    if (type === 'LEARNER') {
+      const l = appState.learners.find((x) => x.id === id);
+      if (!l) return closeDrawer();
+      const inst = getInstructor(l.instructorId);
+      const pct = Math.round((l.lessonsCompleted / Math.max(1, l.lessonsTotal)) * 100);
+      const invs = appState.invoices.filter((i) => i.learnerId === l.id);
+      titleEl.textContent = l.fullName;
+      subEl.textContent = l.phone + ' • ' + (l.email || 'No email') + ' • ' + fmtEnum(l.licenceStage);
+      bodyEl.innerHTML = '' +
+        '<div class="card"><h3>Course Progress (' + l.lessonsCompleted + ' / ' + l.lessonsTotal + ' lessons)</h3>' +
+          '<div class="progress-track" style="margin-bottom:8px;"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+          '<div class="sub">Instructor: <strong>' + esc(inst ? inst.fullName : '—') + '</strong> • Mock Test Readiness: <strong>' + l.mockReadiness + '%</strong></div>' +
+        '</div>' +
+        '<div class="card"><h3>Skill Assessment Scores</h3>' +
+          Object.entries(l.skills).map(([k, v]) => '<div class="bar-row"><span class="bar-label">' + fmtEnum(k) + '</span><div class="bar-track"><div class="progress-fill" style="width:' + Math.round((v / 5) * 100) + '%"></div></div><span class="bar-val">' + v.toFixed(1) + ' / 5.0</span></div>').join('') +
+        '</div>' +
+        '<div class="card"><h3>Documents & Attendance</h3>' +
+          l.documents.map((d) => '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);"><span>' + esc(d.name) + '</span><span class="pill success">' + fmtEnum(d.status) + '</span></div>').join('') +
+        '</div>' +
+        '<div class="card"><h3>Invoices</h3>' +
+          invs.map((i) => '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);"><strong class="tabular">' + esc(i.invoiceNumber) + '</strong><span>' + fmtINR(i.grandTotal) + ' • <span class="pill ' + (i.status === 'PAID' ? 'success' : 'warning') + '">' + fmtEnum(i.status) + '</span></span></div>').join('') +
+        '</div>' +
+        ((appState.role === 'ADMIN' || appState.role === 'OFFICE') ? '<div class="card"><h3>Account Credentials</h3><button class="btn btn-sm" onclick="openResetPasswordModal(\\'' + l.id + '\\', \\'' + esc(l.fullName) + '\\')">🔑 Reset Learner Password</button></div>' : '');
+    }
+
+    if (type === 'INSTRUCTOR') {
+      const i = appState.instructors.find((x) => x.id === id);
+      if (!i) return closeDrawer();
+      const learners = appState.learners.filter((l) => l.instructorId === i.id);
+      const veh = getVehicle(i.assignedVehicleId);
+      titleEl.textContent = i.fullName;
+      subEl.textContent = i.employeeId + ' • ' + fmtEnum(i.gender) + ' • ' + fmtEnum(i.status);
+      bodyEl.innerHTML = '' +
+        '<div class="card"><h3>Agreement & Assignment</h3>' +
+          '<div class="sub">Payout: <strong>' + fmtINR(i.payoutRate) + ' (' + fmtEnum(i.payoutType) + ')</strong></div>' +
+          '<div class="sub" style="margin-top:4px;">Assigned Vehicle: <strong>' + esc(veh ? veh.registrationNumber + ' (' + veh.make + ' ' + veh.model + ')' : 'None') + '</strong></div>' +
+          '<div class="sub" style="margin-top:4px;">Completed Lessons: <strong>' + i.completedLessonsCount + '</strong></div>' +
+        '</div>' +
+        '<div class="card"><h3>Assigned Learners (' + learners.length + ')</h3>' +
+          learners.map((l) => '<div style="padding:8px 0;border-bottom:1px solid var(--border);"><strong>' + esc(l.fullName) + '</strong><div class="sub">' + l.lessonsCompleted + '/' + l.lessonsTotal + ' lessons • ' + fmtEnum(l.licenceStage) + '</div></div>').join('') +
+        '</div>' +
+        ((appState.role === 'ADMIN' || appState.role === 'OFFICE') ? '<div class="card"><h3>Account Credentials</h3><button class="btn btn-sm" onclick="openResetPasswordModal(\\'' + i.id + '\\', \\'' + esc(i.fullName) + '\\')">🔑 Reset Instructor Password</button></div>' : '');
+    }
+
+    if (type === 'VEHICLE') {
+      const v = appState.vehicles.find((x) => x.id === id);
+      if (!v) return closeDrawer();
+      titleEl.textContent = v.registrationNumber;
+      subEl.textContent = v.make + ' ' + v.model + ' (' + v.year + ') • ' + fmtEnum(v.status);
+      bodyEl.innerHTML = '' +
+        '<div class="card"><h3>Log Fuel / Maintenance Expense</h3>' +
+          '<div class="form-grid">' +
+            '<div class="form-group"><label>Type</label><select class="select-input" id="v-exp-type"><option value="FUEL">Fuel</option><option value="MAINTENANCE">Maintenance</option></select></div>' +
+            '<div class="form-group"><label>Amount (₹)</label><input class="text-input" id="v-exp-amt" type="number" value="1000" /></div>' +
+          '</div>' +
+          '<button class="btn btn-sm primary" onclick="logVehicleExpense(\\'' + v.id + '\\')">Log Expense</button>' +
+        '</div>' +
+        '<div class="card"><h3>Breakdown & Status Controls</h3>' +
+          (v.status === 'ACTIVE'
+            ? '<button class="btn btn-sm danger" onclick="reportVehicleBreakdown(\\'' + v.id + '\\')">⚠ Report Breakdown / Mark Under Maintenance</button>'
+            : '<button class="btn btn-sm success" onclick="markVehicleActive(\\'' + v.id + '\\')">✓ Mark Cleared & Active</button>') +
+        '</div>' +
+        '<div class="card"><h3>Traffic Fine Attribution</h3>' +
+          (v.fines.length ? v.fines.map((f) => '<div style="padding:6px 0;border-bottom:1px solid var(--border);"><strong>' + esc(f.reason) + '</strong><div class="sub">' + fmtINR(f.amount) + ' • Attributed to: ' + fmtEnum(f.attributedTo) + '</div></div>').join('') : '<div class="sub">No traffic fines recorded.</div>') +
+          '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">' +
+            '<input class="text-input" id="v-fine-reason" placeholder="Violation reason..." style="flex:1;" />' +
+            '<select class="select-input" id="v-fine-attr"><option value="INSTRUCTOR">Instructor</option><option value="LEARNER">Learner</option><option value="SCHOOL">School</option></select>' +
+            '<button class="btn btn-sm" onclick="addVehicleFine(\\'' + v.id + '\\')">+ Record Fine</button>' +
+          '</div>' +
+        '</div>';
+    }
+  }
+
+  // ==================== SIGNATURE PAD ====================
+  let sigDrawing = false;
+  let sigHasStroke = false;
+  function initSignatureCanvas() {
+    const canvas = document.getElementById('enq-sig-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#0F172A';
+    sigHasStroke = false;
+    const getPos = (ev) => {
+      const r = canvas.getBoundingClientRect();
+      const t = ev.touches ? ev.touches[0] : ev;
+      return { x: (t.clientX - r.left) * (canvas.width / r.width), y: (t.clientY - r.top) * (canvas.height / r.height) };
+    };
+    const start = (ev) => { sigDrawing = true; sigHasStroke = true; const p = getPos(ev); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+    const move = (ev) => { if (!sigDrawing) return; ev.preventDefault(); const p = getPos(ev); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+    const end = () => { sigDrawing = false; };
+    canvas.onmousedown = start; canvas.onmousemove = move; window.onmouseup = end;
+    canvas.ontouchstart = start; canvas.ontouchmove = move; canvas.ontouchend = end;
+  }
+  function clearEnqSignature() {
+    const canvas = document.getElementById('enq-sig-canvas');
+    if (canvas) { canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); sigHasStroke = false; }
+  }
+  function saveEnqSignature(id) {
+    const canvas = document.getElementById('enq-sig-canvas');
+    if (!canvas || !sigHasStroke) return toast('Please draw a signature first', 'error');
+    const e = appState.enquiries.find((x) => x.id === id);
+    if (e) { e.signatureDataUrl = canvas.toDataURL('image/png'); saveState(); toast('Digital signature saved', 'success'); renderDrawer(); }
+  }
+
+  // ==================== WORKFLOW ACTIONS ====================
+  function openEnquiryModal() {
+    showDynamicModal('New Prospect Enquiry', '' +
+      '<form onsubmit="submitNewEnquiry(event)">' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Full Name *</label><input class="text-input" id="m-enq-name" required placeholder="e.g. Siddharth Rao" /></div>' +
+          '<div class="form-group"><label>Phone *</label><input class="text-input" id="m-enq-phone" required placeholder="+919876543210" oninput="checkEnquiryDuplicate()" /></div>' +
+        '</div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Email</label><input class="text-input" id="m-enq-email" type="email" placeholder="name@example.com" oninput="checkEnquiryDuplicate()" /></div>' +
+          '<div class="form-group"><label>Source</label><select class="select-input" id="m-enq-src"><option value="WALK_IN">Walk-In</option><option value="WEBSITE">Website</option><option value="REFERRAL">Referral</option></select></div>' +
+        '</div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Existing Licence Status</label><select class="select-input" id="m-enq-ll"><option value="NONE">No Prior Licence</option><option value="HAS_LL">Learner\\'s Licence Active</option><option value="HAS_DL">Active Driving Licence</option></select></div>' +
+          '<div class="form-group"><label>Preferred Transmission</label><select class="select-input" id="m-enq-tr"><option value="MANUAL">Manual</option><option value="AUTOMATIC">Automatic</option></select></div>' +
+        '</div>' +
+        '<div id="m-enq-dup-warn"></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">' +
+          '<button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button>' +
+          '<button type="submit" class="btn primary">Save Enquiry</button>' +
+        '</div>' +
+      '</form>'
+    );
+  }
+
+  function checkEnquiryDuplicate() {
+    const phone = (document.getElementById('m-enq-phone').value || '').trim();
+    const email = (document.getElementById('m-enq-email').value || '').trim().toLowerCase();
+    const dup = appState.enquiries.find((e) => (phone && e.phone === phone) || (email && e.email && e.email.toLowerCase() === email)) ||
+                appState.learners.find((l) => (phone && l.phone === phone) || (email && l.email && l.email.toLowerCase() === email));
+    document.getElementById('m-enq-dup-warn').innerHTML = dup ? '<div class="alert-box warning">⚠ Possible duplicate: <strong>' + esc(dup.fullName) + '</strong> already exists with this contact.</div>' : '';
+  }
+
+  function submitNewEnquiry(ev) {
+    ev.preventDefault();
+    const fullName = document.getElementById('m-enq-name').value.trim();
+    const phone = document.getElementById('m-enq-phone').value.trim();
+    const email = document.getElementById('m-enq-email').value.trim();
+    appState.enquiries.unshift({
+      id: 'enq-' + Date.now(),
+      fullName,
+      phone,
+      email,
+      source: document.getElementById('m-enq-src').value,
+      existingLicenceStatus: document.getElementById('m-enq-ll').value,
+      preferredTransmission: document.getElementById('m-enq-tr').value,
+      interestedCourseId: 'crs-car-20',
+      status: 'NEW',
+      createdAt: new Date().toISOString(),
+      signatureDataUrl: '',
+      followUps: [],
+    });
+    saveState();
+    closeDynamicModal();
+    toast('Enquiry created for ' + fullName, 'success');
+    renderPage();
+  }
+
+  function addEnquiryFollowUp(id) {
+    const inp = document.getElementById('fu-note-input');
+    const note = (inp.value || '').trim();
+    if (!note) return;
+    const e = appState.enquiries.find((x) => x.id === id);
+    if (e) {
+      e.followUps.unshift({ id: 'fu-' + Date.now(), at: new Date().toISOString(), channel: 'PHONE', note });
+      if (e.status === 'NEW') e.status = 'FOLLOW_UP';
+      saveState();
+      toast('Follow-up logged', 'success');
+      renderDrawer();
+      renderPage();
+    }
+  }
+
+  function scheduleTrialFromEnquiry(id) {
+    const e = appState.enquiries.find((x) => x.id === id);
+    if (!e) return;
+    e.status = 'TRIAL_SCHEDULED';
+    saveState();
+    toast('Trial drive scheduled for ' + e.fullName, 'success');
+    renderDrawer();
+    renderPage();
+  }
+
+  async function convertEnquiryToLearner(id) {
+    const e = appState.enquiries.find((x) => x.id === id);
+    if (!e) return;
+    const courseId = document.getElementById('conv-course').value;
+    const instId = document.getElementById('conv-inst').value;
+    const username = (document.getElementById('conv-user')?.value || '').trim();
+    const password = (document.getElementById('conv-pass')?.value || '').trim();
+    const crs = getCourse(courseId) || appState.courses.find((c) => c.active) || appState.courses[0];
+    const newStuId = 'stu-' + Date.now();
+    if (username && password) {
+      const ok = await provisionAccountOnServer({ username, password, role: 'learner', full_name: e.fullName, phone: e.phone, email: e.email, linked_entity_id: newStuId });
+      if (!ok) return;
+    }
+    appState.learners.unshift({
+      id: newStuId,
+      fullName: e.fullName,
+      phone: e.phone,
+      email: e.email,
+      courseId: crs.id,
+      instructorId: instId,
+      lessonsTotal: crs.lessonCount,
+      lessonsCompleted: 0,
+      existingLicenceStatus: e.existingLicenceStatus,
+      licenceStage: e.existingLicenceStatus === 'HAS_LL' ? 'WAITING_LL_PERIOD' : 'LL_APPLICATION',
+      llNumber: '',
+      llIssueDate: '',
+      llValidUntil: '',
+      dlNumber: '',
+      mockReadiness: 0,
+      skills: { clutch: 0, steering: 0, braking: 0, lane: 0, parking: 0 },
+      attendance: [],
+      documents: [{ name: 'Admission Signature', status: e.signatureDataUrl ? 'VERIFIED' : 'PENDING' }],
+    });
+    const invNum = 'INV-2026-00' + (appState.invoices.length + 1);
+    appState.invoices.unshift({
+      id: 'inv-' + Date.now(),
+      invoiceNumber: invNum,
+      learnerId: newStuId,
+      title: crs.name,
+      schoolFeesSubtotal: crs.basePrice,
+      gstAmount: Math.round(crs.basePrice * crs.gstPercent / 100),
+      govtFees: crs.requiresLicenceTrack ? 1500 : 0,
+      grandTotal: crs.totalPrice + (crs.requiresLicenceTrack ? 1500 : 0),
+      status: 'UNPAID',
+      issuedAt: new Date().toISOString(),
+      paidAt: '',
+      paymentMethod: '',
+      utrNumber: '',
+      proofScreenshot: '',
+      rejectionReason: '',
+      lines: [{ desc: crs.name, category: crs.productType === 'COURSE_PACKAGE' ? 'COURSE_FEE' : 'EXTRA_LESSON', isGovt: false, amount: crs.basePrice, gst: Math.round(crs.basePrice * crs.gstPercent / 100) }],
+    });
+    e.status = 'CONVERTED';
+    saveState();
+    toast(e.fullName + ' admitted & invoice ' + invNum + ' generated', 'success');
+    renderDrawer();
+    renderPage();
+    if (username && password) showCredentialSlip(e.fullName, 'Learner', username, password);
+  }
+
+  function openAddLearnerModal() {
+    const activeCourses = appState.courses.filter((c) => c.active === true);
+    showDynamicModal('Add New Learner & Issue Login', '' +
+      '<form onsubmit="submitAddLearner(event)">' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Full Name *</label><input class="text-input" id="m-stu-name" required /></div>' +
+          '<div class="form-group"><label>Phone *</label><input class="text-input" id="m-stu-phone" required placeholder="+9198..." /></div>' +
+        '</div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Active Course *</label><select class="select-input" id="m-stu-crs">' + activeCourses.map((c) => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('') + '</select></div>' +
+          '<div class="form-group"><label>Instructor</label><select class="select-input" id="m-stu-inst">' + appState.instructors.map((i) => '<option value="' + i.id + '">' + esc(i.fullName) + ' (' + fmtEnum(i.gender) + ')</option>').join('') + '</select></div>' +
+        '</div>' +
+        '<div class="alert-box info" style="margin:6px 0 10px;"><strong>Account Credentials</strong> — Issued for Learner Portal login</div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Username *</label><input class="text-input" id="m-stu-user" required minlength="3" placeholder="e.g. kavya01" /></div>' +
+          '<div class="form-group"><label>Initial Password *</label><input class="text-input" id="m-stu-pass" required minlength="3" value="Drive@123" /></div>' +
+        '</div>' +
+        '<div id="m-stu-err" class="form-error"></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Add Learner & Save Login</button></div>' +
+      '</form>'
+    );
+  }
+  async function submitAddLearner(ev) {
+    ev.preventDefault();
+    const crs = getCourse(document.getElementById('m-stu-crs').value) || appState.courses.find((c) => c.active);
+    const fullName = document.getElementById('m-stu-name').value.trim();
+    const phone = document.getElementById('m-stu-phone').value.trim();
+    const username = document.getElementById('m-stu-user').value.trim();
+    const password = document.getElementById('m-stu-pass').value;
+    const newId = 'stu-' + Date.now();
+    const ok = await provisionAccountOnServer({ username, password, role: 'learner', full_name: fullName, phone, email: '', linked_entity_id: newId }, 'm-stu-err');
+    if (!ok) return;
+    appState.learners.unshift({
+      id: newId,
+      fullName,
+      phone,
+      email: '',
+      courseId: crs.id,
+      instructorId: document.getElementById('m-stu-inst').value,
+      lessonsTotal: crs.lessonCount,
+      lessonsCompleted: 0,
+      existingLicenceStatus: 'NONE',
+      licenceStage: 'LL_APPLICATION',
+      llNumber: '', llIssueDate: '', llValidUntil: '', dlNumber: '',
+      mockReadiness: 0,
+      skills: { clutch: 0, steering: 0, braking: 0, lane: 0, parking: 0 },
+      attendance: [],
+      documents: [{ name: 'ID Proof', status: 'PENDING' }],
+    });
+    saveState();
+    closeDynamicModal();
+    toast('Learner ' + fullName + ' added & credentials saved', 'success');
+    renderPage();
+    showCredentialSlip(fullName, 'Learner', username, password);
+  }
+
+  function openAddInstructorModal() {
+    showDynamicModal('Add Instructor & Issue Login', '' +
+      '<form onsubmit="submitAddInstructor(event)">' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Employee ID *</label><input class="text-input" id="m-inst-emp" required placeholder="EMP-103" /></div>' +
+          '<div class="form-group"><label>Full Name *</label><input class="text-input" id="m-inst-name" required /></div>' +
+        '</div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Phone *</label><input class="text-input" id="m-inst-phone" required /></div>' +
+          '<div class="form-group"><label>Gender</label><select class="select-input" id="m-inst-gen"><option value="FEMALE">Female</option><option value="MALE">Male</option><option value="OTHER">Other</option></select></div>' +
+        '</div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Payout Model</label><select class="select-input" id="m-inst-paytype"><option value="PER_LESSON">Per Lesson</option><option value="MONTHLY_FIXED">Monthly Fixed</option><option value="PERCENTAGE">Percentage Split</option></select></div>' +
+          '<div class="form-group"><label>Rate (₹)</label><input class="text-input" id="m-inst-rate" type="number" value="350" required /></div>' +
+        '</div>' +
+        '<div class="alert-box info" style="margin:6px 0 10px;"><strong>Account Credentials</strong> — Issued for Instructor Workspace login</div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Username *</label><input class="text-input" id="m-inst-user" required minlength="3" placeholder="e.g. meera" /></div>' +
+          '<div class="form-group"><label>Initial Password *</label><input class="text-input" id="m-inst-pass" required minlength="3" value="Drive@123" /></div>' +
+        '</div>' +
+        '<div id="m-inst-err" class="form-error"></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Save Instructor & Login</button></div>' +
+      '</form>'
+    );
+  }
+  async function submitAddInstructor(ev) {
+    ev.preventDefault();
+    const fullName = document.getElementById('m-inst-name').value.trim();
+    const phone = document.getElementById('m-inst-phone').value.trim();
+    const username = document.getElementById('m-inst-user').value.trim();
+    const password = document.getElementById('m-inst-pass').value;
+    const newId = 'inst-' + Date.now();
+    const ok = await provisionAccountOnServer({ username, password, role: 'instructor', full_name: fullName, phone, email: '', linked_entity_id: newId }, 'm-inst-err');
+    if (!ok) return;
+    appState.instructors.push({
+      id: newId,
+      employeeId: document.getElementById('m-inst-emp').value.trim(),
+      fullName,
+      phone,
+      gender: document.getElementById('m-inst-gen').value,
+      categories: ['FOUR_WHEELER_CAR'],
+      transmissions: ['MANUAL', 'AUTOMATIC'],
+      status: 'ACTIVE',
+      payoutType: document.getElementById('m-inst-paytype').value,
+      payoutRate: Number(document.getElementById('m-inst-rate').value || 350),
+      assignedVehicleId: 'veh-1',
+      completedLessonsCount: 0,
+    });
+    saveState();
+    closeDynamicModal();
+    toast('Instructor ' + fullName + ' added & credentials saved', 'success');
+    renderPage();
+    showCredentialSlip(fullName, 'Instructor', username, password);
+  }
+
+  function openCourseModal(id) {
+    const existing = id ? getCourse(id) : null;
+    showDynamicModal(existing ? 'Edit Course / Product' : 'Add Course / Product', '' +
+      '<form onsubmit="submitCourseModal(event, \\'' + (id || '') + '\\')">' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Product Code *</label><input class="text-input" id="m-crs-code" required value="' + esc(existing ? existing.code : '') + '" placeholder="LMV-AUTO-15" /></div>' +
+          '<div class="form-group"><label>Product Type</label><select class="select-input" id="m-crs-type">' +
+            ['COURSE_PACKAGE', 'EXTRA_LESSON', 'REFRESHER_LESSON', 'TRIAL_LESSON', 'LICENCE_SERVICE', 'ADD_ON'].map((t) => '<option value="' + t + '" ' + (existing && existing.productType === t ? 'selected' : '') + '>' + fmtEnum(t) + '</option>').join('') +
+          '</select></div>' +
+        '</div>' +
+        '<div class="form-group"><label>Name *</label><input class="text-input" id="m-crs-name" required value="' + esc(existing ? existing.name : '') + '" /></div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Lesson Count *</label><input class="text-input" id="m-crs-cnt" type="number" required value="' + (existing ? existing.lessonCount : 15) + '" /></div>' +
+          '<div class="form-group"><label>Duration (mins) *</label><input class="text-input" id="m-crs-dur" type="number" required value="' + (existing ? existing.durationMins : 45) + '" /></div>' +
+        '</div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Base Price (₹) *</label><input class="text-input" id="m-crs-base" type="number" required value="' + (existing ? existing.basePrice : 8000) + '" /></div>' +
+          '<div class="form-group"><label>GST %</label><input class="text-input" id="m-crs-gst" type="number" required value="' + (existing ? existing.gstPercent : 18) + '" /></div>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Save Product</button></div>' +
+      '</form>'
+    );
+  }
+  function submitCourseModal(ev, id) {
+    ev.preventDefault();
+    const basePrice = Number(document.getElementById('m-crs-base').value || 0);
+    const gstPercent = Number(document.getElementById('m-crs-gst').value || 18);
+    const payload = {
+      code: document.getElementById('m-crs-code').value.trim(),
+      name: document.getElementById('m-crs-name').value.trim(),
+      productType: document.getElementById('m-crs-type').value,
+      lessonCount: Number(document.getElementById('m-crs-cnt').value || 1),
+      durationMins: Number(document.getElementById('m-crs-dur').value || 45),
+      basePrice,
+      gstPercent,
+      totalPrice: Math.round(basePrice * (1 + gstPercent / 100)),
+      requiresDualControl: true,
+      includesSimulator: false,
+      includesTheory: true,
+      requiresLicenceTrack: true,
+      active: true,
+    };
+    if (id) {
+      const idx = appState.courses.findIndex((c) => c.id === id);
+      if (idx >= 0) {
+        const prev = appState.courses[idx];
+        if (prev.basePrice !== payload.basePrice || prev.totalPrice !== payload.totalPrice) {
+          appState.coursePriceLogs = appState.coursePriceLogs || [];
+          appState.coursePriceLogs.unshift({
+            id: 'cpl-' + Date.now(),
+            courseId: prev.id,
+            courseCode: payload.code,
+            courseName: payload.name,
+            previousBasePrice: prev.basePrice,
+            newBasePrice: payload.basePrice,
+            previousTotalPrice: prev.totalPrice,
+            newTotalPrice: payload.totalPrice,
+            updatedBy: (window.__authUser && window.__authUser.full_name) || 'Admin',
+            updatedAt: new Date().toISOString(),
+          });
+        }
+        appState.courses[idx] = { ...prev, ...payload, active: prev.active };
+      }
+    } else {
+      appState.courses.push({ id: 'crs-' + Date.now(), ...payload });
+    }
+    saveState();
+    closeDynamicModal();
+    toast('Course product saved', 'success');
+    renderPage();
+  }
+  function toggleCourseActive(id) {
+    const c = getCourse(id);
+    if (c) { c.active = !c.active; saveState(); renderPage(); }
+  }
+
+  function openBookingModal() {
+    const isLearner = appState.role === 'LEARNER';
+    const activeVehs = appState.vehicles.filter((v) => v.status === 'ACTIVE');
+    showDynamicModal(isLearner ? 'Self-Book Driving Lesson' : 'Schedule Lesson', '' +
+      '<form onsubmit="submitBookingModal(event)">' +
+        (!isLearner ? '<div class="form-group"><label>Learner *</label><select class="select-input" id="m-bkg-stu">' + appState.learners.map((l) => '<option value="' + l.id + '">' + esc(l.fullName) + '</option>').join('') + '</select></div>' : '') +
+        '<div class="form-group"><label><input type="checkbox" id="m-bkg-fem" onchange="filterBookingInstructors()" /> Female Instructor Only</label></div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Instructor *</label><select class="select-input" id="m-bkg-inst">' + appState.instructors.map((i) => '<option value="' + i.id + '">' + esc(i.fullName) + ' (' + fmtEnum(i.gender) + ')</option>').join('') + '</select></div>' +
+          '<div class="form-group"><label>Vehicle (Active Dual-Control) *</label><select class="select-input" id="m-bkg-veh">' + activeVehs.map((v) => '<option value="' + v.id + '">' + esc(v.registrationNumber + ' — ' + v.make + ' ' + v.model) + '</option>').join('') + '</select></div>' +
+        '</div>' +
+        '<div class="form-group"><label>Date & Start Time (IST) *</label><input class="text-input" id="m-bkg-dt" type="datetime-local" value="2026-12-22T07:30" required /></div>' +
+        '<div class="form-group"><label><input type="checkbox" id="m-bkg-pickup" onchange="document.getElementById(\\'m-bkg-pickup-box\\').style.display=this.checked?\\'block\\':\\'none\\'" /> Request Pickup & Drop Service (GPS Tracked)</label></div>' +
+        '<div id="m-bkg-pickup-box" style="display:none;"><div class="form-group"><label>Pickup Landmark / Address</label><input class="text-input" id="m-bkg-paddr" placeholder="e.g. Indiranagar 100ft Road Metro" /></div></div>' +
+        '<div id="m-bkg-err" class="form-error"></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Confirm Booking</button></div>' +
+      '</form>'
+    );
+  }
+  function filterBookingInstructors() {
+    const femOnly = document.getElementById('m-bkg-fem').checked;
+    const list = femOnly ? appState.instructors.filter((i) => i.gender === 'FEMALE') : appState.instructors;
+    document.getElementById('m-bkg-inst').innerHTML = list.map((i) => '<option value="' + i.id + '">' + esc(i.fullName) + ' (' + fmtEnum(i.gender) + ')</option>').join('');
+  }
+  function submitBookingModal(ev) {
+    ev.preventDefault();
+    const learnerId = appState.role === 'LEARNER' ? appState.activeLearnerId : document.getElementById('m-bkg-stu').value;
+    const instructorId = document.getElementById('m-bkg-inst').value;
+    const vehicleId = document.getElementById('m-bkg-veh').value;
+    const dtVal = document.getElementById('m-bkg-dt').value;
+    if (!instructorId || !vehicleId) {
+      document.getElementById('m-bkg-err').textContent = 'Please add an active instructor and vehicle first.';
+      return;
+    }
+    const startUtc = new Date(dtVal + ':00+05:30');
+    const endUtc = new Date(startUtc.getTime() + 45 * 60000);
+    const istDateStr = dtVal.slice(0, 10);
+    const onLeave = (appState.leaves || []).find((lv) => lv.instructorId === instructorId && istDateStr >= lv.startDate && istDateStr <= lv.endDate);
+    if (onLeave) {
+      document.getElementById('m-bkg-err').textContent = 'This instructor is marked On Leave / Absent on ' + istDateStr + '.';
+      return;
+    }
+    const conflict = appState.bookings.find((b) =>
+      b.status === 'CONFIRMED' &&
+      Math.abs(new Date(b.startAtUtc).getTime() - startUtc.getTime()) < 45 * 60000 &&
+      (b.instructorId === instructorId || b.vehicleId === vehicleId || b.learnerId === learnerId)
+    );
+    if (conflict) {
+      document.getElementById('m-bkg-err').textContent = 'Schedule conflict detected for this instructor, vehicle, or learner at that time.';
+      return;
+    }
+    const pickupRequired = Boolean(document.getElementById('m-bkg-pickup')?.checked);
+    const pickupAddress = (document.getElementById('m-bkg-paddr')?.value || '').trim();
+    if (pickupRequired && pickupAddress) {
+      appState.gpsTracking.pickupLabel = pickupAddress;
+    }
+    appState.bookings.unshift({
+      id: 'bkg-' + Date.now(),
+      learnerId,
+      instructorId,
+      vehicleId,
+      bookingType: 'PRACTICAL_LESSON',
+      startAtUtc: startUtc.toISOString(),
+      endAtUtc: endUtc.toISOString(),
+      status: 'CONFIRMED',
+      pickupRequired,
+      pickupAddress,
+      notes: 'Scheduled via ' + (appState.role === 'LEARNER' ? 'Learner Self-Booking' : 'Operations Calendar'),
+    });
+    saveState();
+    closeDynamicModal();
+    toast('Lesson booked for ' + fmtIST(startUtc.toISOString()), 'success');
+    renderPage();
+  }
+
+  function cancelBookingById(id) {
+    const b = appState.bookings.find((x) => x.id === id);
+    if (!b) return;
+    if (!confirm('Cancel this lesson booking?')) return;
+    b.status = 'CANCELLED';
+    saveState();
+    toast('Lesson cancelled and slot released', 'success');
+    renderPage();
+  }
+
+  function reassignDisruptedBooking(bookingId, newVehicleId) {
+    const b = appState.bookings.find((x) => x.id === bookingId);
+    const v = getVehicle(newVehicleId);
+    if (!b || !v) return;
+    b.vehicleId = newVehicleId;
+    b.status = 'CONFIRMED';
+    b.notes = 'Reassigned to backup vehicle ' + v.registrationNumber;
+    pushNotification('LEARNER', 'NORMAL', 'Vehicle Updated for Upcoming Lesson', 'Your lesson was reassigned to ' + v.registrationNumber + ' (' + v.make + ' ' + v.model + ').', 'scheduling');
+    pushNotification('INSTRUCTOR', 'NORMAL', 'Vehicle Reassigned', 'Lesson reassigned to ' + v.registrationNumber + '.', 'scheduling');
+    saveState();
+    toast('Booking reassigned to ' + v.registrationNumber + ' & alerts sent', 'success');
+    renderPage();
+  }
+
+  // ==================== LESSON ASSESSMENT (INSTRUCTOR) ====================
+  function openLessonAssessmentModal(bookingId) {
+    showDynamicModal('Complete Lesson & Skill Assessment', '' +
+      '<form onsubmit="submitLessonAssessment(event, \\'' + bookingId + '\\')">' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Clutch Control (1–5)</label><input class="text-input" id="sk-clutch" type="number" min="1" max="5" step="0.5" value="4.5" /></div>' +
+          '<div class="form-group"><label>Steering & Turns (1–5)</label><input class="text-input" id="sk-steer" type="number" min="1" max="5" step="0.5" value="4.5" /></div>' +
+          '<div class="form-group"><label>Braking & Distance (1–5)</label><input class="text-input" id="sk-brake" type="number" min="1" max="5" step="0.5" value="4.5" /></div>' +
+          '<div class="form-group"><label>Lane Discipline (1–5)</label><input class="text-input" id="sk-lane" type="number" min="1" max="5" step="0.5" value="4.0" /></div>' +
+        '</div>' +
+        '<div class="form-group"><label>Parking (1–5)</label><input class="text-input" id="sk-park" type="number" min="1" max="5" step="0.5" value="4.0" /></div>' +
+        '<div class="form-group"><label>Instructor Feedback</label><textarea class="textarea-input" id="sk-notes" placeholder="Good clutch control on inclines..."></textarea></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Complete & Save Assessment</button></div>' +
+      '</form>'
+    );
+  }
+  function submitLessonAssessment(ev, bookingId) {
+    ev.preventDefault();
+    const b = appState.bookings.find((x) => x.id === bookingId);
+    if (!b) return;
+    b.status = 'COMPLETED';
+    const l = getLearner(b.learnerId);
+    if (l) {
+      l.lessonsCompleted = Math.min(l.lessonsTotal, l.lessonsCompleted + 1);
+      l.skills = {
+        clutch: Number(document.getElementById('sk-clutch').value || 4),
+        steering: Number(document.getElementById('sk-steer').value || 4),
+        braking: Number(document.getElementById('sk-brake').value || 4),
+        lane: Number(document.getElementById('sk-lane').value || 4),
+        parking: Number(document.getElementById('sk-park').value || 4),
+      };
+    }
+    const inst = getInstructor(b.instructorId);
+    if (inst) inst.completedLessonsCount += 1;
+    saveState();
+    closeDynamicModal();
+    toast('Lesson marked completed & learner skills updated', 'success');
+    renderPage();
+  }
+
+  // ==================== FLEET ACTIONS ====================
+  function openAddVehicleModal() {
+    showDynamicModal('Add Fleet Vehicle', '' +
+      '<form onsubmit="submitAddVehicle(event)">' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Registration Number *</label><input class="text-input" id="m-v-reg" required placeholder="KA01EF9012" /></div>' +
+          '<div class="form-group"><label>Make & Model *</label><input class="text-input" id="m-v-model" required placeholder="Tata Tiago" /></div>' +
+        '</div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Year</label><input class="text-input" id="m-v-yr" type="number" value="2025" /></div>' +
+          '<div class="form-group"><label>Transmission</label><select class="select-input" id="m-v-tr"><option value="MANUAL">Manual</option><option value="AUTOMATIC">Automatic</option></select></div>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Add Vehicle</button></div>' +
+      '</form>'
+    );
+  }
+  function submitAddVehicle(ev) {
+    ev.preventDefault();
+    const parts = document.getElementById('m-v-model').value.trim().split(' ');
+    appState.vehicles.push({
+      id: 'veh-' + Date.now(),
+      registrationNumber: document.getElementById('m-v-reg').value.trim().toUpperCase(),
+      make: parts[0] || 'Maruti',
+      model: parts.slice(1).join(' ') || 'Swift',
+      year: Number(document.getElementById('m-v-yr').value || 2025),
+      transmission: document.getElementById('m-v-tr').value,
+      hasDualControl: true,
+      status: 'ACTIVE',
+      odometerKm: 1200,
+      runningKmSinceLog: 500,
+      insuranceExpiry: '2027-12-31',
+      pucExpiry: '2027-06-30',
+      fines: [],
+      breakdowns: [],
+    });
+    saveState();
+    closeDynamicModal();
+    toast('Vehicle added to fleet', 'success');
+    renderPage();
+  }
+
+  function logVehicleExpense(vehicleId) {
+    const amt = Number(document.getElementById('v-exp-amt').value || 0);
+    const type = document.getElementById('v-exp-type').value;
+    if (amt <= 0) return toast('Enter a valid amount', 'error');
+    appState.disbursements.unshift({
+      id: 'disb-' + Date.now(),
+      number: 'DISB-2026-00' + (appState.disbursements.length + 1),
+      type,
+      payee: type === 'FUEL' ? 'Fuel Station' : 'Service Center',
+      vehicleId,
+      amount: amt,
+      method: 'UPI',
+      status: 'SETTLED',
+      date: new Date().toISOString(),
+    });
+    saveState();
+    toast('Expense logged & Cost/KM updated', 'success');
+    renderPage();
+  }
+  function quickFuelLog(vehicleId) {
+    appState.disbursements.unshift({
+      id: 'disb-' + Date.now(),
+      number: 'DISB-2026-00' + (appState.disbursements.length + 1),
+      type: 'FUEL',
+      payee: 'Fuel Station',
+      vehicleId,
+      amount: 1000,
+      method: 'UPI',
+      status: 'SETTLED',
+      date: new Date().toISOString(),
+    });
+    saveState();
+    toast('₹1,000 fuel expense logged', 'success');
+  }
+  function reportVehicleBreakdown(vehicleId) {
+    const v = getVehicle(vehicleId);
+    if (!v) return;
+    v.status = 'BREAKDOWN';
+    v.breakdowns.unshift({ id: 'bd-' + Date.now(), at: new Date().toISOString(), issue: 'Breakdown reported — inspection required', resolved: false });
+    appState.bookings.forEach((b) => {
+      if (b.vehicleId === vehicleId && b.status === 'CONFIRMED') b.status = 'DISRUPTED';
+    });
+    pushNotification('ADMIN', 'URGENT', 'Breakdown Reported (' + v.registrationNumber + ')', 'Affected lessons have been flagged for backup vehicle reassignment.', 'scheduling');
+    saveState();
+    toast('Breakdown reported & Admin alerted', 'error');
+    renderAll();
+  }
+  function openBreakdownQuickModal() {
+    const active = appState.vehicles.find((v) => v.status === 'ACTIVE');
+    if (!active) return toast('No active vehicle to report', 'error');
+    reportVehicleBreakdown(active.id);
+  }
+  function markVehicleActive(vehicleId) {
+    const v = getVehicle(vehicleId);
+    if (v) { v.status = 'ACTIVE'; saveState(); toast(v.registrationNumber + ' marked Active', 'success'); renderAll(); }
+  }
+  function addVehicleFine(vehicleId) {
+    const v = getVehicle(vehicleId);
+    const reason = (document.getElementById('v-fine-reason').value || '').trim();
+    const attributedTo = document.getElementById('v-fine-attr').value;
+    if (!v || !reason) return toast('Enter fine reason', 'error');
+    v.fines.unshift({ id: 'fn-' + Date.now(), date: '2026-12-19', reason, amount: 500, attributedTo, settled: false });
+    saveState();
+    toast('Traffic fine recorded', 'success');
+    renderDrawer();
+  }
+
+  // ==================== OFFICIAL TESTS ====================
+  function openOfficialTestModal() {
+    showDynamicModal('Record Official RTO Test', '' +
+      '<form onsubmit="submitOfficialTest(event)">' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Learner</label><select class="select-input" id="m-tst-stu">' + appState.learners.map((l) => '<option value="' + l.id + '">' + esc(l.fullName) + '</option>').join('') + '</select></div>' +
+          '<div class="form-group"><label>Test Type</label><select class="select-input" id="m-tst-type"><option value="LL_ONLINE_THEORY">LL Theory Test</option><option value="DL_PRACTICAL">DL Practical Test</option></select></div>' +
+        '</div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Result</label><select class="select-input" id="m-tst-res"><option value="PASS">Passed</option><option value="FAIL">Failed</option></select></div>' +
+          '<div class="form-group"><label>Test-Day Vehicle</label><select class="select-input" id="m-tst-veh">' + appState.vehicles.map((v) => '<option value="' + v.id + '">' + esc(v.registrationNumber) + '</option>').join('') + '</select></div>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Save Test Result</button></div>' +
+      '</form>'
+    );
+  }
+  function submitOfficialTest(ev) {
+    ev.preventDefault();
+    const learnerId = document.getElementById('m-tst-stu').value;
+    const testType = document.getElementById('m-tst-type').value;
+    const result = document.getElementById('m-tst-res').value;
+    const l = getLearner(learnerId);
+    const prevCount = appState.officialTests.filter((t) => t.learnerId === learnerId && t.testType === testType).length;
+    appState.officialTests.unshift({
+      id: 'tst-' + Date.now(),
+      learnerId,
+      testType,
+      attemptNumber: prevCount + 1,
+      vehicleCategory: 'FOUR_WHEELER_CAR',
+      vehicleId: document.getElementById('m-tst-veh').value,
+      scheduledAtUtc: new Date().toISOString(),
+      result,
+      score: result === 'PASS' ? 'Passed' : 'Retest Required',
+    });
+    if (l && result === 'PASS') {
+      l.licenceStage = testType === 'DL_PRACTICAL' ? 'COMPLETED' : 'WAITING_LL_PERIOD';
+      if (testType === 'DL_PRACTICAL') l.existingLicenceStatus = 'HAS_DL';
+      pushNotification('LEARNER', 'NORMAL', fmtEnum(testType) + ' Passed!', 'Your licence progress has advanced to ' + fmtEnum(l.licenceStage) + '.', 'dashboard');
+    }
+    saveState();
+    closeDynamicModal();
+    toast('Official test result recorded', 'success');
+    renderPage();
+  }
+
+  // ==================== FINANCE, UPI QR & VERIFICATION FLOW ====================
+  function handleAdminQrUpload(ev) {
+    const file = ev.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      appState.upiSettings.qrDataUrl = String(reader.result || '');
+      saveState();
+      toast('Official GPay / UPI QR uploaded & live for learners', 'success');
+      renderPage();
+    };
+    reader.readAsDataURL(file);
+  }
+  function saveUpiSettings() {
+    appState.upiSettings.upiId = document.getElementById('admin-upi-id').value.trim();
+    appState.upiSettings.accountHolder = document.getElementById('admin-upi-name').value.trim();
+    appState.upiSettings.instructions = document.getElementById('admin-upi-notes').value.trim();
+    saveState();
+    toast('UPI settings saved', 'success');
+    renderPage();
+  }
+  function removeAdminQr() {
+    appState.upiSettings.qrDataUrl = '';
+    saveState();
+    toast('QR image removed', 'success');
+    renderPage();
+  }
+
+  let learnerProofDataUrl = '';
+  function openUpiCheckoutModal(invoiceId) {
+    const inv = appState.invoices.find((i) => i.id === invoiceId);
+    if (!inv) return;
+    learnerProofDataUrl = '';
+    const upi = appState.upiSettings;
+    showDynamicModal('Pay Invoice ' + inv.invoiceNumber + ' via GPay / UPI', '' +
+      '<div class="grid-2">' +
+        '<div style="text-align:center;padding:14px;background:var(--surface-subtle);border-radius:10px;">' +
+          (upi.qrDataUrl
+            ? '<img class="qr-preview-img" src="' + upi.qrDataUrl + '" alt="School UPI QR" />'
+            : '<div style="padding:24px;border:1px dashed var(--border-strong);border-radius:8px;background:#fff;"><div style="font-size:2.2rem;">📱</div><div class="sub">School QR not uploaded yet.<br/>Use the UPI ID below to pay.</div></div>') +
+          '<div style="margin-top:10px;"><strong>' + esc(upi.accountHolder) + '</strong></div>' +
+          '<div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;">' +
+            '<code style="background:#fff;padding:4px 8px;border-radius:4px;border:1px solid var(--border);">' + esc(upi.upiId) + '</code>' +
+            '<button type="button" class="btn btn-sm" onclick="navigator.clipboard?.writeText(\\'' + esc(upi.upiId) + '\\');toast(\\'UPI ID copied\\', \\'success\\')">Copy</button>' +
+          '</div>' +
+          '<div style="margin-top:10px;font-size:1.25rem;font-weight:700;" class="tabular">' + fmtINR(inv.grandTotal) + '</div>' +
+        '</div>' +
+        '<form onsubmit="submitLearnerUpiProof(event, \\'' + inv.id + '\\')">' +
+          '<div class="alert-box info" style="margin-bottom:10px;">' + esc(upi.instructions) + '</div>' +
+          '<div class="form-group"><label>UPI App Used *</label><select class="select-input" id="lp-method"><option value="GPay">Google Pay (GPay)</option><option value="PhonePe">PhonePe</option><option value="Paytm">Paytm</option><option value="Other UPI">Other UPI</option></select></div>' +
+          '<div class="form-group"><label>12-Digit UTR / Transaction Reference ID *</label><input class="text-input tabular" id="lp-utr" required minlength="6" placeholder="e.g. 435190821145" /></div>' +
+          '<div class="form-group"><label>Upload Payment Screenshot</label><input class="text-input" style="padding-top:6px;" type="file" accept="image/*" onchange="handleLearnerProofFile(event)" /></div>' +
+          '<div id="lp-preview"></div>' +
+          '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Submit Payment Proof</button></div>' +
+        '</form>' +
+      '</div>',
+      true
+    );
+  }
+  function handleLearnerProofFile(ev) {
+    const file = ev.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      learnerProofDataUrl = String(reader.result || '');
+      document.getElementById('lp-preview').innerHTML = '<img src="' + learnerProofDataUrl + '" style="max-height:90px;border-radius:6px;border:1px solid var(--border);" />';
+    };
+    reader.readAsDataURL(file);
+  }
+  function submitLearnerUpiProof(ev, invoiceId) {
+    ev.preventDefault();
+    const inv = appState.invoices.find((i) => i.id === invoiceId);
+    if (!inv) return;
+    inv.status = 'VERIFICATION_PENDING';
+    inv.paymentMethod = document.getElementById('lp-method').value;
+    inv.utrNumber = document.getElementById('lp-utr').value.trim();
+    inv.proofScreenshot = learnerProofDataUrl;
+    inv.rejectionReason = '';
+    const l = getLearner(inv.learnerId);
+    pushNotification('ADMIN', 'NORMAL', 'New UPI Payment Proof (' + inv.invoiceNumber + ')', (l ? l.fullName : 'Learner') + ' submitted ' + fmtINR(inv.grandTotal) + ' via ' + inv.paymentMethod + ' (UTR: ' + inv.utrNumber + ').', 'finance');
+    saveState();
+    closeDynamicModal();
+    toast('Payment proof submitted for verification', 'success');
+    renderPage();
+  }
+
+  function approveUpiPayment(invoiceId) {
+    const inv = appState.invoices.find((i) => i.id === invoiceId);
+    if (!inv) return;
+    inv.status = 'PAID';
+    inv.paidAt = new Date().toISOString();
+    pushNotification('LEARNER', 'NORMAL', 'Payment Approved (' + inv.invoiceNumber + ')', 'Your payment of ' + fmtINR(inv.grandTotal) + ' has been verified. GST Receipt is ready.', 'finance');
+    saveState();
+    toast('Payment approved & invoice marked Paid', 'success');
+    renderPage();
+  }
+  function rejectUpiPayment(invoiceId) {
+    const reason = prompt('Reason for rejection (e.g. UTR mismatch or blurry screenshot):', 'UTR number could not be verified in bank statement');
+    if (reason === null) return;
+    const inv = appState.invoices.find((i) => i.id === invoiceId);
+    if (!inv) return;
+    inv.status = 'REJECTED';
+    inv.rejectionReason = reason;
+    pushNotification('LEARNER', 'URGENT', 'Payment Proof Rejected (' + inv.invoiceNumber + ')', reason, 'finance');
+    saveState();
+    toast('Payment proof rejected & learner notified', 'error');
+    renderPage();
+  }
+  function recordAdminPayment(invoiceId) {
+    const inv = appState.invoices.find((i) => i.id === invoiceId);
+    if (!inv) return;
+    inv.status = 'PAID';
+    inv.paidAt = new Date().toISOString();
+    inv.paymentMethod = 'UPI / Cash';
+    saveState();
+    toast('Payment recorded for ' + inv.invoiceNumber, 'success');
+    renderPage();
+  }
+
+  function openCreateInvoiceModal() {
+    showDynamicModal('Create GST Invoice', '' +
+      '<form onsubmit="submitCreateInvoice(event)">' +
+        '<div class="form-group"><label>Learner</label><select class="select-input" id="m-inv-stu">' + appState.learners.map((l) => '<option value="' + l.id + '">' + esc(l.fullName) + '</option>').join('') + '</select></div>' +
+        '<div class="form-group"><label>Description *</label><input class="text-input" id="m-inv-desc" required value="Extra Practical Sessions (2 hrs)" /></div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>School Fee (₹) *</label><input class="text-input" id="m-inv-fee" type="number" required value="1200" /></div>' +
+          '<div class="form-group"><label>Pass-Through Govt Fee (₹)</label><input class="text-input" id="m-inv-govt" type="number" value="0" /></div>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Issue Invoice</button></div>' +
+      '</form>'
+    );
+  }
+  function submitCreateInvoice(ev) {
+    ev.preventDefault();
+    const fee = Number(document.getElementById('m-inv-fee').value || 0);
+    const govt = Number(document.getElementById('m-inv-govt').value || 0);
+    const gst = Math.round(fee * 0.18);
+    const num = 'INV-2026-00' + (appState.invoices.length + 1);
+    const learnerId = document.getElementById('m-inv-stu').value;
+    appState.invoices.unshift({
+      id: 'inv-' + Date.now(),
+      invoiceNumber: num,
+      learnerId,
+      title: document.getElementById('m-inv-desc').value.trim(),
+      schoolFeesSubtotal: fee,
+      gstAmount: gst,
+      govtFees: govt,
+      grandTotal: fee + gst + govt,
+      status: 'UNPAID',
+      issuedAt: new Date().toISOString(),
+      paidAt: '',
+      paymentMethod: '', utrNumber: '', proofScreenshot: '', rejectionReason: '',
+      lines: [{ desc: document.getElementById('m-inv-desc').value.trim(), category: 'EXTRA_LESSON', isGovt: false, amount: fee, gst }],
+    });
+    pushNotification('LEARNER', 'NORMAL', 'New Invoice Issued: ' + num, 'Amount payable: ' + fmtINR(fee + gst + govt), 'finance');
+    saveState();
+    closeDynamicModal();
+    toast('Invoice ' + num + ' issued', 'success');
+    renderPage();
+  }
+
+  function openReceiptModal(invoiceId) {
+    const inv = appState.invoices.find((i) => i.id === invoiceId);
+    if (!inv) return;
+    const l = getLearner(inv.learnerId);
+    showDynamicModal('GST Tax Receipt — ' + inv.invoiceNumber, '' +
+      '<div style="border:1px solid var(--border);border-radius:10px;padding:18px;background:#fff;">' +
+        '<div style="display:flex;justify-content:space-between;margin-bottom:12px;">' +
+          '<div><strong style="font-size:1.05rem;">Apex Driving Academy</strong><div class="sub">HQ Branch • GSTIN: 29ABCDE1234F1Z5</div></div>' +
+          '<div style="text-align:right;"><span class="pill success">PAID RECEIPT</span><div class="sub tabular" style="margin-top:4px;">' + fmtIST(inv.paidAt || inv.issuedAt) + '</div></div>' +
+        '</div>' +
+        '<div class="sub" style="margin-bottom:10px;">Billed To: <strong>' + esc(l ? l.fullName : 'Learner') + '</strong> • Method: ' + esc(inv.paymentMethod || 'UPI') + (inv.utrNumber ? ' (UTR: ' + esc(inv.utrNumber) + ')' : '') + '</div>' +
+        '<div class="table-wrap"><table><thead><tr><th>Description</th><th>Taxable / Govt</th><th>GST (18%)</th><th>Total</th></tr></thead><tbody>' +
+          (inv.lines || []).map((ln) => '<tr><td>' + esc(ln.desc) + (ln.isGovt ? ' <span class="pill">Govt Pass-Through</span>' : '') + '</td><td class="tabular">' + fmtINR(ln.amount) + '</td><td class="tabular">' + fmtINR(ln.gst) + '</td><td class="tabular"><strong>' + fmtINR(ln.amount + ln.gst) + '</strong></td></tr>').join('') +
+        '</tbody></table></div>' +
+        '<div style="text-align:right;margin-top:12px;font-size:1.1rem;">Grand Total Paid: <strong class="tabular">' + fmtINR(inv.grandTotal) + '</strong></div>' +
+      '</div>' +
+      '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;"><button class="btn" onclick="window.print()">🖨 Print Receipt</button><button class="btn primary" onclick="closeDynamicModal()">Close</button></div>'
+    );
+  }
+
+  function openDisbursementModal() {
+    showDynamicModal('Log Outgoing Disbursement', '' +
+      '<form onsubmit="submitDisbursement(event)">' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Type</label><select class="select-input" id="m-d-type"><option value="VEHICLE_EXPENSE">Vehicle Expense</option><option value="FUEL">Fuel</option><option value="MAINTENANCE">Maintenance</option><option value="GOVT_FEE_REMITTANCE">Govt Fee Remittance</option></select></div>' +
+          '<div class="form-group"><label>Vehicle (Optional)</label><select class="select-input" id="m-d-veh"><option value="">None (School Level)</option>' + appState.vehicles.map((v) => '<option value="' + v.id + '">' + esc(v.registrationNumber) + '</option>').join('') + '</select></div>' +
+        '</div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Payee *</label><input class="text-input" id="m-d-payee" required placeholder="e.g. City Fuel Station" /></div>' +
+          '<div class="form-group"><label>Amount (₹) *</label><input class="text-input" id="m-d-amt" type="number" required value="1500" /></div>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Log Disbursement</button></div>' +
+      '</form>'
+    );
+  }
+  function submitDisbursement(ev) {
+    ev.preventDefault();
+    appState.disbursements.unshift({
+      id: 'disb-' + Date.now(),
+      number: 'DISB-2026-00' + (appState.disbursements.length + 1),
+      type: document.getElementById('m-d-type').value,
+      payee: document.getElementById('m-d-payee').value.trim(),
+      vehicleId: document.getElementById('m-d-veh').value,
+      amount: Number(document.getElementById('m-d-amt').value || 0),
+      method: 'UPI',
+      status: 'SETTLED',
+      date: new Date().toISOString(),
+    });
+    saveState();
+    closeDynamicModal();
+    toast('Disbursement logged', 'success');
+    renderPage();
+  }
+
+  // ==================== PAYROLL, MOCK TEST, EXPORTS ====================
+  function recalculatePayroll() {
+    const batch = appState.payrollBatches[0];
+    batch.items.forEach((it) => {
+      const inst = getInstructor(it.instructorId);
+      if (inst) { it.lessons = inst.completedLessonsCount; it.rate = inst.payoutRate; it.gross = it.lessons * it.rate; it.net = it.gross + it.bonus - it.deductions; }
+    });
+    saveState();
+    toast('Payroll recalculated from completed lessons', 'success');
+    renderPage();
+  }
+  function advancePayrollStatus() {
+    const batch = appState.payrollBatches[0];
+    batch.status = batch.status === 'CALCULATED' ? 'APPROVED' : 'PAID';
+    saveState();
+    toast('Payroll batch marked ' + fmtEnum(batch.status), 'success');
+    renderPage();
+  }
+  function openPayslipModal(instructorId) {
+    const batch = appState.payrollBatches[0];
+    const it = batch.items.find((x) => x.instructorId === instructorId) || batch.items[0];
+    const inst = getInstructor(it.instructorId);
+    showDynamicModal('Instructor Payslip — ' + (inst ? inst.fullName : ''), '' +
+      '<div class="card">' +
+        '<div class="sub">Period: <strong>' + esc(batch.period) + '</strong> • Batch: ' + esc(batch.batchNumber) + '</div>' +
+        '<div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">' +
+          '<div style="display:flex;justify-content:space-between;"><span>Completed Lessons (' + it.lessons + ' × ' + fmtINR(it.rate) + ')</span><strong class="tabular">' + fmtINR(it.gross) + '</strong></div>' +
+          '<div style="display:flex;justify-content:space-between;"><span>Performance Bonus</span><strong class="tabular text-success">+' + fmtINR(it.bonus) + '</strong></div>' +
+          '<div style="display:flex;justify-content:space-between;"><span>Fine / Adjustment Deductions</span><strong class="tabular text-danger">-' + fmtINR(it.deductions) + '</strong></div>' +
+          '<hr style="border:none;border-top:1px solid var(--border);width:100%;" />' +
+          '<div style="display:flex;justify-content:space-between;font-size:1.1rem;"><strong>Net Payable</strong><strong class="tabular text-success">' + fmtINR(it.net) + '</strong></div>' +
+        '</div>' +
+      '</div>' +
+      '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button class="btn" onclick="window.print()">🖨 Print</button><button class="btn primary" onclick="closeDynamicModal()">Close</button></div>'
+    );
+  }
+
+  function requestAddOnInvoice(courseId) {
+    const crs = getCourse(courseId);
+    if (!crs) return;
+    const num = 'INV-2026-00' + (appState.invoices.length + 1);
+    appState.invoices.unshift({
+      id: 'inv-' + Date.now(),
+      invoiceNumber: num,
+      learnerId: appState.activeLearnerId,
+      title: crs.name,
+      schoolFeesSubtotal: crs.basePrice,
+      gstAmount: Math.round(crs.basePrice * crs.gstPercent / 100),
+      govtFees: 0,
+      grandTotal: crs.totalPrice,
+      status: 'UNPAID',
+      issuedAt: new Date().toISOString(),
+      paidAt: '', paymentMethod: '', utrNumber: '', proofScreenshot: '', rejectionReason: '',
+      lines: [{ desc: crs.name, category: 'ADD_ON', isGovt: false, amount: crs.basePrice, gst: Math.round(crs.basePrice * crs.gstPercent / 100) }],
+    });
+    saveState();
+    toast('Add-on invoice ' + num + ' created! Redirecting to Fees & Receipts...', 'success');
+    navigate('finance');
+  }
+
+  function selectMockAnswer(qId, idx) {
+    if (mockQuizState.submitted) return;
+    mockQuizState.answers[qId] = idx;
+    renderPage();
+  }
+  function submitMockQuiz() {
+    let score = 0;
+    const qs = mockQuizState.batch || MOCK_TEST_QUESTIONS.slice(0, 25);
+    qs.forEach((q) => { if (mockQuizState.answers[q.id] === q.correctIndex) score += 1; });
+    mockQuizState.submitted = true;
+    mockQuizState.score = score;
+    const pct = Math.round((score / qs.length) * 100);
+    appState.mockAttempts.unshift({
+      id: 'ma-' + Date.now(),
+      learnerId: appState.activeLearnerId,
+      language: mockQuizState.lang,
+      score,
+      total: qs.length,
+      percent: pct,
+      at: new Date().toISOString(),
+    });
+    const stu = getLearner(appState.activeLearnerId);
+    if (stu) stu.mockReadiness = Math.max(stu.mockReadiness, pct);
+    saveState();
+    toast('Mock test scored: ' + score + '/' + qs.length + ' (' + pct + '%)', 'success');
+    renderPage();
+  }
+  async function resetMockQuiz() {
+    mockQuizState.answers = {};
+    mockQuizState.submitted = false;
+    mockQuizState.score = 0;
+    const shuffled = [...MOCK_TEST_QUESTIONS].sort(() => Math.random() - 0.5).slice(0, 25);
+    try {
+      const res = await fetch('/api/mock-test/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ count: 3 }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.questions) && data.questions.length) {
+          mockQuizState.batch = [...data.questions, ...shuffled].slice(0, 25);
+          toast('New randomized RTO test generated!', 'success');
+          renderPage();
+          return;
+        }
+      }
+    } catch {}
+    mockQuizState.batch = shuffled;
+    toast('New randomized 25-question RTO test loaded!', 'success');
+    renderPage();
+  }
+  function speakQuestion(qId) {
+    const q = MOCK_TEST_QUESTIONS.find((x) => x.id === qId);
+    if (!q || !window.speechSynthesis) return toast('Speech synthesis unavailable in this browser', 'error');
+    const loc = q[mockQuizState.lang] || q.en;
+    const u = new SpeechSynthesisUtterance(loc.question);
+    u.lang = mockQuizState.lang === 'ml' ? 'ml-IN' : mockQuizState.lang === 'hi' ? 'hi-IN' : 'en-IN';
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  }
+
+  function exportDashboardCsv() {
+    const m = computeAdminMetrics();
+    const rows = [
+      ['Metric', 'Value'],
+      ['Date Preset', fmtEnum(appState.preset)],
+      ['Active Learners', appState.learners.length],
+      ['Operating Revenue (INR)', m.opRev.toFixed(2)],
+      ['GST Collected (INR)', m.gstCollected.toFixed(2)],
+      ['Govt Fees Collected (INR)', m.govtCollected.toFixed(2)],
+      ['LL 1st Attempt Pass Rate', m.llRate],
+      ['DL 1st Attempt Pass Rate', m.dlRate],
+    ];
+    const csv = rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'driveflow-executive-report.csv';
+    a.click();
+    toast('CSV report downloaded', 'success');
+  }
+
+  function openShareSummary() {
+    const m = computeAdminMetrics();
+    const text = 'Apex Driving Academy — Executive Summary (' + fmtEnum(appState.preset) + ')\\n' +
+      'Active Learners: ' + appState.learners.length + '\\n' +
+      'Operating Revenue (Excl. GST): ' + fmtINR(m.opRev) + '\\n' +
+      'GST Collected: ' + fmtINR(m.gstCollected) + '\\n' +
+      'LL 1st-Attempt Pass Rate: ' + m.llRate + '\\n' +
+      'DL 1st-Attempt Pass Rate: ' + m.dlRate + '\\n' +
+      'Generated: ' + fmtIST(new Date().toISOString());
+    showDynamicModal('Share Executive Summary', '' +
+      '<p class="sub">Zero-PII aggregate summary ready to copy and share.</p>' +
+      '<pre id="share-sum-pre">' + esc(text) + '</pre>' +
+      '<div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn" onclick="navigator.clipboard?.writeText(document.getElementById(\\'share-sum-pre\\').textContent);toast(\\'Summary copied to clipboard\\', \\'success\\')">Copy Summary</button><button class="btn primary" onclick="closeDynamicModal()">Done</button></div>'
+    );
+  }
+
+  // ==================== AUTH, CREDENTIAL SLIPS & AI COACH ====================
+  let selectedAuthPortal = 'admin';
+
+  function selectAuthPortal(portal) {
+    selectedAuthPortal = portal;
+    document.querySelectorAll('.portal-tab-btn').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-portal') === portal);
+    });
+    const errEl = document.getElementById('auth-error');
+    if (errEl) errEl.textContent = '';
+  }
+
+  async function initAuth() {
+    try {
+      const res = await fetch('/api/auth/session');
+      const data = await res.json();
+      if (data.authenticated && data.user) {
+        applyAuthenticatedUser(data.user);
+        return;
+      }
+    } catch {}
+    document.getElementById('auth-screen').classList.remove('hidden');
+  }
+
+  function applyAuthenticatedUser(user) {
+    window.__authUser = user;
+    appState.role = user.role.toUpperCase();
+    appState.page = 'dashboard';
+    if (user.role === 'instructor' && user.linked_entity_id) appState.activeInstructorId = user.linked_entity_id;
+    if (user.role === 'learner' && user.linked_entity_id) appState.activeLearnerId = user.linked_entity_id;
+    document.getElementById('auth-screen').classList.add('hidden');
+    saveState();
+    renderAll();
+    if (user.must_change_password) {
+      toast('Please update your initial password in Account & Security.', 'error');
+    }
+  }
+
+  async function submitLogin(ev) {
+    ev.preventDefault();
+    const errEl = document.getElementById('auth-error');
+    errEl.textContent = '';
+    const username = document.getElementById('auth-username').value.trim();
+    const password = document.getElementById('auth-password').value;
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password, portal: selectedAuthPortal }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.error || 'Authentication failed';
+        return;
+      }
+      document.getElementById('auth-password').value = '';
+      applyAuthenticatedUser(data.user);
+      toast('Signed in as ' + data.user.full_name, 'success');
+    } catch {
+      errEl.textContent = 'Network error while signing in';
+    }
+  }
+
+  async function logoutUser() {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    window.__authUser = null;
+    document.getElementById('auth-screen').classList.remove('hidden');
+    toast('Signed out cleanly', 'success');
+  }
+
+  async function provisionAccountOnServer(payload, errElId) {
+    try {
+      const res = await fetch('/api/auth/provision', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (errElId) document.getElementById(errElId).textContent = data.error || 'Failed to provision account';
+        else toast(data.error || 'Failed to provision account', 'error');
+        return false;
+      }
+      return true;
+    } catch {
+      if (errElId) document.getElementById(errElId).textContent = 'Network error provisioning account';
+      return false;
+    }
+  }
+
+  function showCredentialSlip(fullName, roleLabel, username, password) {
+    const slipText =
+      'APEX DRIVING ACADEMY — PORTAL LOGIN SLIP\\n' +
+      'Name: ' + fullName + '\\n' +
+      'Portal: ' + roleLabel + '\\n' +
+      'Username: ' + username + '\\n' +
+      'Temporary Password: ' + password + '\\n' +
+      'URL: ' + window.location.origin + '\\n' +
+      'Note: Please change your password after signing in.';
+    showDynamicModal('Physical Credential Slip', '' +
+      '<p class="sub">Hand or print these credentials for <strong>' + esc(fullName) + '</strong>. Hashed credentials are saved securely on the server.</p>' +
+      '<pre id="cred-slip-pre">' + esc(slipText) + '</pre>' +
+      '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">' +
+        '<button class="btn" onclick="navigator.clipboard?.writeText(document.getElementById(\\'cred-slip-pre\\').textContent);toast(\\'Credential slip copied\\', \\'success\\')">📋 Copy Slip</button>' +
+        '<button class="btn" onclick="window.print()">🖨 Print Slip</button>' +
+        '<button class="btn primary" onclick="closeDynamicModal()">Done</button>' +
+      '</div>'
+    );
+  }
+
+  function openResetPasswordModal(entityId, fullName) {
+    showDynamicModal('Reset Account Password — ' + fullName, '' +
+      '<form onsubmit="submitResetPassword(event, \\'' + entityId + '\\', \\'' + esc(fullName) + '\\')">' +
+        '<div class="form-group"><label>New Temporary Password *</label><input class="text-input" id="rst-pass" required minlength="3" value="Drive@2026" /></div>' +
+        '<div id="rst-err" class="form-error"></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Reset Password</button></div>' +
+      '</form>'
+    );
+  }
+  async function submitResetPassword(ev, entityId, fullName) {
+    ev.preventDefault();
+    const newPassword = document.getElementById('rst-pass').value;
+    const res = await fetch('/api/auth/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ linked_entity_id: entityId, newPassword }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      document.getElementById('rst-err').textContent = data.error || 'Reset failed';
+      return;
+    }
+    closeDynamicModal();
+    toast('Password reset for ' + fullName, 'success');
+    showCredentialSlip(fullName, fmtEnum(data.user.role), data.user.username, newPassword);
+  }
+
+  async function submitSelfCredentialChange(ev) {
+    ev.preventDefault();
+    const errEl = document.getElementById('sec-err');
+    errEl.textContent = '';
+    const newUsername = document.getElementById('sec-new-user').value.trim();
+    const currentPassword = document.getElementById('sec-cur-pass').value;
+    const newPassword = document.getElementById('sec-new-pass').value;
+    const res = await fetch('/api/auth/change-credentials', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ newUsername, currentPassword, newPassword }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      errEl.textContent = data.error || 'Failed to update credentials';
+      return;
+    }
+    window.__authUser = data.user;
+    toast('Username & password updated securely!', 'success');
+    renderPage();
+  }
+
+  function openAiCoach() {
+    const panel = document.getElementById('ai-chat-panel');
+    panel.classList.add('open');
+    renderAiMessages();
+    setTimeout(() => document.getElementById('ai-chat-input')?.focus(), 50);
+  }
+  function toggleAiCoach() {
+    const panel = document.getElementById('ai-chat-panel');
+    if (panel.classList.contains('open')) panel.classList.remove('open');
+    else openAiCoach();
+  }
+  function renderAiMessages() {
+    const body = document.getElementById('ai-chat-body');
+    if (!body) return;
+    body.innerHTML = (appState.aiCoachMessages || []).map((m) =>
+      '<div class="ai-msg ' + (m.role === 'user' ? 'user' : 'assistant') + '">' + esc(m.text) + '</div>'
+    ).join('') + (appState.aiCoachLoading ? '<div class="ai-msg assistant">Thinking...</div>' : '');
+    body.scrollTop = body.scrollHeight;
+  }
+  async function sendAiCoachPrompt(presetText) {
+    const inp = document.getElementById('ai-chat-input');
+    const text = (presetText || (inp ? inp.value : '')).trim();
+    if (!text || appState.aiCoachLoading) return;
+    if (inp && !presetText) inp.value = '';
+    appState.aiCoachMessages.push({ role: 'user', text });
+    appState.aiCoachLoading = true;
+    saveState();
+    renderAiMessages();
+    const stu = getLearner(appState.activeLearnerId);
+    try {
+      const res = await fetch('/api/ai-coach', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: text,
+          history: appState.aiCoachMessages.slice(0, -1),
+          learnerContext: stu ? (stu.fullName + ', Licence Stage: ' + fmtEnum(stu.licenceStage) + ', Lessons: ' + stu.lessonsCompleted + '/' + stu.lessonsTotal) : '',
+        }),
+      });
+      const data = await res.json();
+      appState.aiCoachMessages.push({ role: 'assistant', text: data.reply || data.error || 'Could not reach AI coach right now.' });
+    } catch {
+      appState.aiCoachMessages.push({ role: 'assistant', text: 'Connection issue. Tip: Always use Mirror → Signal → Maneuver before every turn!' });
+    } finally {
+      appState.aiCoachLoading = false;
+      saveState();
+      renderAiMessages();
+    }
+  }
+
+  // ==================== OFFICE SALARY EDIT, LEAVE, CANCEL, SOS & LEAFLET GPS ====================
+  function openEditInstructorPayoutModal(instructorId) {
+    const inst = getInstructor(instructorId);
+    if (!inst) return;
+    showDynamicModal('Edit Salary / Payout — ' + inst.fullName, '' +
+      '<form onsubmit="submitInstructorPayout(event, \\'' + inst.id + '\\')">' +
+        '<div class="form-group"><label>Payout Type</label><select class="select-input" id="ep-type">' +
+          ['PER_LESSON', 'MONTHLY_FIXED', 'HYBRID'].map((t) => '<option value="' + t + '" ' + (inst.payoutType === t ? 'selected' : '') + '>' + fmtEnum(t) + '</option>').join('') +
+        '</select></div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Base Monthly Amount (₹)</label><input class="text-input" id="ep-base" type="number" value="' + (inst.baseSalary || 0) + '" /></div>' +
+          '<div class="form-group"><label>Per-Lesson Rate (₹)</label><input class="text-input" id="ep-rate" type="number" value="' + (inst.payoutRate || 350) + '" required /></div>' +
+        '</div>' +
+        '<div class="form-group"><label>Effective Notes</label><input class="text-input" id="ep-notes" value="' + esc(inst.payoutNotes || '') + '" placeholder="e.g. Effective Dec 2026" /></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Save Salary / Payout</button></div>' +
+      '</form>'
+    );
+  }
+  function submitInstructorPayout(ev, instructorId) {
+    ev.preventDefault();
+    const inst = getInstructor(instructorId);
+    if (!inst) return;
+    inst.payoutType = document.getElementById('ep-type').value;
+    inst.baseSalary = Number(document.getElementById('ep-base').value || 0);
+    inst.payoutRate = Number(document.getElementById('ep-rate').value || 0);
+    inst.payoutNotes = document.getElementById('ep-notes').value.trim();
+    inst.payoutUpdatedAt = new Date().toISOString();
+    inst.payoutUpdatedBy = (window.__authUser && window.__authUser.full_name) || fmtEnum(appState.role);
+    saveState();
+    closeDynamicModal();
+    toast('Salary / payout updated for ' + inst.fullName, 'success');
+    renderPage();
+  }
+
+  function openInstructorLeaveModal() {
+    const todayIst = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    showDynamicModal('Request Leave / Mark Absent', '' +
+      '<form onsubmit="submitInstructorLeave(event)">' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>From Date (IST) *</label><input class="text-input" id="lv-start" type="date" required value="' + todayIst + '" /></div>' +
+          '<div class="form-group"><label>To Date (IST)</label><input class="text-input" id="lv-end" type="date" value="' + todayIst + '" /></div>' +
+        '</div>' +
+        '<div class="form-group"><label>Reason *</label><select class="select-input" id="lv-reason">' +
+          ['SICK_LEAVE', 'PERSONAL', 'EMERGENCY', 'VEHICLE_ISSUE'].map((r) => '<option value="' + r + '">' + fmtEnum(r) + '</option>').join('') +
+        '</select></div>' +
+        '<div class="form-group"><label>Additional Notes</label><textarea class="textarea-input" id="lv-notes" placeholder="Optional details for Office / Admin..."></textarea></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Confirm Leave / Absent</button></div>' +
+      '</form>'
+    );
+  }
+  function submitInstructorLeave(ev) {
+    ev.preventDefault();
+    const instId = appState.activeInstructorId || 'inst-self';
+    const inst = getInstructor(instId);
+    const instName = inst ? inst.fullName : ((window.__authUser && window.__authUser.full_name) || 'Instructor');
+    const startDate = document.getElementById('lv-start').value;
+    const endDate = document.getElementById('lv-end').value || startDate;
+    const reason = document.getElementById('lv-reason').value;
+    if (inst) inst.status = 'ON_LEAVE';
+    appState.leaves.unshift({ id: 'lv-' + Date.now(), instructorId: instId, startDate, endDate, reason, notes: document.getElementById('lv-notes').value.trim(), createdAt: new Date().toISOString() });
+    let flagged = 0;
+    appState.bookings.forEach((b) => {
+      const bIst = new Date(new Date(b.startAtUtc).getTime() + 330 * 60000).toISOString().slice(0, 10);
+      if (b.instructorId === instId && b.status === 'CONFIRMED' && bIst >= startDate && bIst <= endDate) {
+        b.status = 'DISRUPTED';
+        b.notes = 'Instructor marked On Leave (' + fmtEnum(reason) + ') — reassign needed';
+        flagged += 1;
+      }
+    });
+    const msg = instName + ' marked On Leave (' + startDate + ' to ' + endDate + ', ' + fmtEnum(reason) + '). ' + flagged + ' lesson(s) flagged.';
+    pushNotification('ADMIN', 'URGENT', 'Instructor Leave Alert: ' + instName, msg, 'scheduling');
+    pushNotification('OFFICE', 'URGENT', 'Instructor Leave Alert: ' + instName, msg, 'scheduling');
+    saveState();
+    closeDynamicModal();
+    toast('Leave recorded & Admin/Office notified', 'success');
+    renderPage();
+  }
+
+  function openCancelBookingModal(bookingId) {
+    showDynamicModal('Cancel Upcoming Booking', '' +
+      '<form onsubmit="submitCancelBooking(event, \\'' + bookingId + '\\')">' +
+        '<div class="alert-box warning" style="margin-bottom:12px;">Cancellations free up your instructor and vehicle slot immediately. Late cancellations within 2 hours of start time may be logged by the school.</div>' +
+        '<div class="form-group"><label>Cancellation Reason (Optional)</label><input class="text-input" id="cb-reason" placeholder="e.g. Exam clash, unwell..." /></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Keep Booking</button><button type="submit" class="btn danger">Confirm Cancel Booking</button></div>' +
+      '</form>'
+    );
+  }
+  function submitCancelBooking(ev, bookingId) {
+    ev.preventDefault();
+    const b = appState.bookings.find((x) => x.id === bookingId);
+    if (!b) return;
+    const reason = (document.getElementById('cb-reason').value || '').trim();
+    b.status = 'CANCELLED';
+    if (reason) b.notes = 'Cancelled by learner: ' + reason;
+    const l = getLearner(b.learnerId);
+    const lName = l ? l.fullName : 'Learner';
+    pushNotification('INSTRUCTOR', 'NORMAL', 'Lesson Cancelled by ' + lName, 'Slot on ' + fmtIST(b.startAtUtc) + ' has been freed.', 'scheduling');
+    pushNotification('OFFICE', 'NORMAL', 'Booking Cancelled: ' + lName, 'Slot on ' + fmtIST(b.startAtUtc) + ' cancelled.' + (reason ? ' Reason: ' + reason : ''), 'scheduling');
+    saveState();
+    closeDynamicModal();
+    toast('Booking cancelled & Instructor/Office notified', 'success');
+    renderPage();
+  }
+
+  function openSosModal() {
+    showDynamicModal('🚨 Confirm Emergency SOS Alert', '' +
+      '<form onsubmit="submitSosAlert(event)">' +
+        '<div class="alert-box danger" style="margin-bottom:12px;">This will immediately send an <strong>URGENT SOS Alert</strong> with your current IST timestamp and GPS location to Admin and Office portals.</div>' +
+        '<div class="form-group"><label>Emergency Type *</label><select class="select-input" id="sos-type">' +
+          ['MEDICAL', 'ACCIDENT', 'VEHICLE_BREAKDOWN', 'SAFETY_THREAT', 'OTHER'].map((t) => '<option value="' + t + '">' + fmtEnum(t) + '</option>').join('') +
+        '</select></div>' +
+        '<div class="form-group"><label>Details / Location Landmark (Optional)</label><textarea class="textarea-input" id="sos-note" placeholder="Describe what happened..."></textarea></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn danger">🚨 TRIGGER SOS ALERT</button></div>' +
+      '</form>'
+    );
+  }
+  async function submitSosAlert(ev) {
+    ev.preventDefault();
+    const type = document.getElementById('sos-type').value;
+    const note = document.getElementById('sos-note').value.trim();
+    const gps = appState.gpsTracking;
+    let lat = gps ? gps.liveLat : 12.9716;
+    let lng = gps ? gps.liveLng : 77.5946;
+    if (navigator.geolocation) {
+      await new Promise((resolve) => {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => { lat = pos.coords.latitude; lng = pos.coords.longitude; resolve(); },
+          () => resolve(),
+          { timeout: 1500 },
+        );
+      });
+    }
+    const u = window.__authUser || {};
+    const alertObj = {
+      id: 'sos-' + Date.now(),
+      triggeredBy: u.full_name || fmtEnum(appState.role),
+      role: appState.role,
+      type,
+      note,
+      lat,
+      lng,
+      resolved: false,
+      createdAt: new Date().toISOString(),
+    };
+    appState.sosAlerts.unshift(alertObj);
+    await fetch('/api/sos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(alertObj) }).catch(() => {});
+    const bodyText = alertObj.triggeredBy + ' (' + fmtEnum(appState.role) + ') triggered ' + fmtEnum(type) + ' at ' + fmtIST(alertObj.createdAt) + ' (GPS: ' + lat.toFixed(4) + ', ' + lng.toFixed(4) + ').';
+    pushNotification('ADMIN', 'URGENT', '🚨 SOS EMERGENCY: ' + alertObj.triggeredBy, bodyText, 'dashboard');
+    pushNotification('OFFICE', 'URGENT', '🚨 SOS EMERGENCY: ' + alertObj.triggeredBy, bodyText, 'dashboard');
+    saveState();
+    closeDynamicModal();
+    toast('SOS Emergency Alert sent to Admin & Office!', 'error');
+    renderPage();
+  }
+  function resolveSosAlert(id) {
+    const s = (appState.sosAlerts || []).find((x) => x.id === id);
+    if (s) { s.resolved = true; saveState(); toast('SOS alert marked resolved', 'success'); renderPage(); }
+  }
+
+  let leafletMapInstance = null;
+  let leafletVehicleMarker = null;
+  let gpsSimTimer = null;
+
+  function initLeafletMap() {
+    const el = document.getElementById('leaflet-map');
+    if (!el || typeof L === 'undefined') return;
+    if (leafletMapInstance) { leafletMapInstance.remove(); leafletMapInstance = null; }
+    const g = appState.gpsTracking;
+    leafletMapInstance = L.map('leaflet-map').setView([g.liveLat, g.liveLng], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(leafletMapInstance);
+
+    L.marker([g.baseLat, g.baseLng]).addTo(leafletMapInstance).bindPopup('<b>Apex Driving Academy</b><br/>Base School');
+    L.marker([g.pickupLat, g.pickupLng]).addTo(leafletMapInstance).bindPopup('<b>Pickup:</b> ' + esc(g.pickupLabel));
+    L.marker([g.dropLat, g.dropLng]).addTo(leafletMapInstance).bindPopup('<b>Drop:</b> ' + esc(g.dropLabel));
+    L.polyline([[g.baseLat, g.baseLng], [g.pickupLat, g.pickupLng], [g.dropLat, g.dropLng]], { color: '#0284C7', weight: 4, dashArray: '6, 6' }).addTo(leafletMapInstance);
+
+    leafletVehicleMarker = L.circleMarker([g.liveLat, g.liveLng], { radius: 10, color: '#FFFFFF', weight: 3, fillColor: '#DC2626', fillOpacity: 1 })
+      .addTo(leafletMapInstance)
+      .bindPopup('<b>Training Vehicle</b><br/>Live GPS');
+  }
+
+  function toggleGpsSimulation() {
+    const g = appState.gpsTracking;
+    g.simRunning = !g.simRunning;
+    if (gpsSimTimer) { clearInterval(gpsSimTimer); gpsSimTimer = null; }
+    if (g.simRunning) {
+      g.useLiveGps = false;
+      gpsSimTimer = setInterval(() => {
+        if (!appState.gpsTracking.simRunning) return;
+        appState.gpsTracking.progress = (appState.gpsTracking.progress + 0.05) % 1;
+        const p = appState.gpsTracking.progress;
+        const pts = [[g.baseLat, g.baseLng], [g.pickupLat, g.pickupLng], [g.dropLat, g.dropLng]];
+        const seg = p < 0.5 ? 0 : 1;
+        const t = p < 0.5 ? p * 2 : (p - 0.5) * 2;
+        g.liveLat = pts[seg][0] + (pts[seg + 1][0] - pts[seg][0]) * t;
+        g.liveLng = pts[seg][1] + (pts[seg + 1][1] - pts[seg][1]) * t;
+        if (leafletVehicleMarker) leafletVehicleMarker.setLatLng([g.liveLat, g.liveLng]);
+        saveState();
+      }, 1500);
+    }
+    saveState();
+    renderPage();
+  }
+  function toggleBrowserGeolocation() {
+    const g = appState.gpsTracking;
+    if (!navigator.geolocation) return toast('Browser geolocation unavailable', 'error');
+    g.useLiveGps = !g.useLiveGps;
+    g.simRunning = false;
+    if (g.useLiveGps) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          g.liveLat = pos.coords.latitude;
+          g.liveLng = pos.coords.longitude;
+          saveState();
+          toast('Live GPS coordinates locked', 'success');
+          renderPage();
+        },
+        () => {
+          g.useLiveGps = false;
+          toast('Location permission denied — use Route Simulation instead', 'error');
+          renderPage();
+        },
+      );
+    } else {
+      saveState();
+      renderPage();
+    }
+  }
+  function saveLearnerPickupDrop() {
+    appState.gpsTracking.pickupLabel = document.getElementById('gps-pickup-label').value.trim() || 'Pickup Point';
+    appState.gpsTracking.dropLabel = document.getElementById('gps-drop-label').value.trim() || 'Drop Point';
+    saveState();
+    toast('Pickup & Drop pins updated', 'success');
+    renderPage();
+  }
+
+  // Bootstrap authenticated session
+  initAuth();
+`;
+//# sourceMappingURL=interactions.js.map
