@@ -131,6 +131,8 @@ export const CLIENT_STORE_SCRIPT = `
   }
 
   let serverSyncTimer = null;
+  let stateVersion = 0;
+  let hydrateAbortCtrl = null;
 
   async function pushStateToServer() {
     if (typeof window === 'undefined' || !window.__authUser) return;
@@ -141,11 +143,20 @@ export const CLIENT_STORE_SCRIPT = `
         keepalive: true,
         body: JSON.stringify({ state: extractSharedState(appState) }),
       });
-    } catch (e) {}
+    } catch (e) {
+      console.warn('State sync failed:', e);
+    }
   }
 
   async function hydrateFromServer() {
     if (typeof window === 'undefined' || !window.__authUser) return;
+    if (hydrateAbortCtrl) {
+      try { hydrateAbortCtrl.abort(); } catch {}
+    }
+    hydrateAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = hydrateAbortCtrl ? setTimeout(() => hydrateAbortCtrl.abort(), 8000) : null;
+    const startVersion = stateVersion;
+
     const saved = localStorage.getItem(getStorageKey());
     if (saved) {
       try {
@@ -160,9 +171,14 @@ export const CLIENT_STORE_SCRIPT = `
       }
     }
     try {
-      const res = await fetch('/api/app-state');
+      const res = await fetch('/api/app-state', hydrateAbortCtrl ? { signal: hydrateAbortCtrl.signal } : undefined);
+      if (timeoutId) clearTimeout(timeoutId);
       if (!res.ok) return;
       const data = await res.json();
+      if (stateVersion !== startVersion) {
+        await pushStateToServer();
+        return;
+      }
       if (data && data.state && hasSharedData(data.state)) {
         for (const k of SHARED_DATA_KEYS) {
           if (data.state[k] !== undefined) appState[k] = data.state[k];
@@ -172,16 +188,21 @@ export const CLIENT_STORE_SCRIPT = `
       } else if (hasSharedData(appState)) {
         await pushStateToServer();
       }
-    } catch (e) {}
+    } catch (e) {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
   }
 
   function saveState(skipServerSync) {
+    if (!skipServerSync) stateVersion += 1;
     try {
       localStorage.setItem(getStorageKey(), JSON.stringify(appState));
-    } catch (e) {}
+    } catch (e) {
+      console.warn('localStorage quota warning:', e);
+    }
     if (!skipServerSync && typeof window !== 'undefined' && window.__authUser) {
       if (serverSyncTimer) clearTimeout(serverSyncTimer);
-      serverSyncTimer = setTimeout(() => { pushStateToServer(); }, 300);
+      serverSyncTimer = setTimeout(() => { pushStateToServer(); }, 250);
     }
   }
 

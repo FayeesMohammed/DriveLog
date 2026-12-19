@@ -137,18 +137,34 @@ export const INTERACTIONS_SCRIPT = `
     document.getElementById('sidebar-nav').innerHTML = html;
   }
 
+  function cleanupLeafletMap() {
+    if (leafletMapInstance) {
+      try { leafletMapInstance.remove(); } catch {}
+      leafletMapInstance = null;
+      leafletVehicleMarker = null;
+      leafletPickupMarker = null;
+      leafletDropMarker = null;
+      leafletRouteLine = null;
+    }
+    if (gpsPollTimer) {
+      clearInterval(gpsPollTimer);
+      gpsPollTimer = null;
+    }
+  }
+
   function navigate(page) {
+    if (appState.page === 'tracking' && page !== 'tracking') cleanupLeafletMap();
     appState.page = page;
     appState.searchQuery = '';
     toggleMobileNav(false);
     document.getElementById('notif-popover').classList.remove('open');
-    saveState();
+    saveState(true);
     renderAll();
   }
 
   function setPreset(preset) {
     appState.preset = preset;
-    saveState();
+    saveState(true);
     renderPage();
   }
 
@@ -238,6 +254,7 @@ export const INTERACTIONS_SCRIPT = `
     }
     syncHeaderBadge();
     if (appState.page === 'tracking') setTimeout(initLeafletMap, 40);
+    else cleanupLeafletMap();
   }
 
   function renderAll() {
@@ -247,15 +264,10 @@ export const INTERACTIONS_SCRIPT = `
   }
 
   // ==================== NOTIFICATION POPOVER & SYNC ====================
-  function toggleNotifPopover() {
-    const pop = document.getElementById('notif-popover');
-    const isOpen = pop.classList.contains('open');
-    if (isOpen) {
-      pop.classList.remove('open');
-      return;
-    }
-    const items = appState.notifications.filter((n) => n.role === appState.role).slice(0, 5);
+  function renderNotifPopoverList() {
     const listEl = document.getElementById('notif-pop-list');
+    if (!listEl) return;
+    const items = appState.notifications.filter((n) => n.role === appState.role).slice(0, 5);
     listEl.innerHTML = items.length ? items.map((n) =>
       '<div class="notif-pop-item ' + (n.readStatus === 'UNREAD' ? 'unread' : '') + '" onclick="markOneNotifRead(\\'' + n.id + '\\');navigate(\\'' + (n.targetPage || 'notifications') + '\\')">' +
         '<div style="display:flex;justify-content:space-between;gap:8px;"><strong>' + esc(n.title) + '</strong><span class="pill ' + (n.priority === 'URGENT' ? 'danger' : 'info') + '">' + fmtEnum(n.priority) + '</span></div>' +
@@ -263,6 +275,16 @@ export const INTERACTIONS_SCRIPT = `
         '<div class="sub tabular">' + fmtIST(n.createdAtUtc) + '</div>' +
       '</div>'
     ).join('') : '<div class="empty-state" style="padding:20px;">All caught up!</div>';
+  }
+
+  function toggleNotifPopover() {
+    const pop = document.getElementById('notif-popover');
+    const isOpen = pop.classList.contains('open');
+    if (isOpen) {
+      pop.classList.remove('open');
+      return;
+    }
+    renderNotifPopoverList();
     pop.classList.add('open');
   }
 
@@ -271,6 +293,7 @@ export const INTERACTIONS_SCRIPT = `
     if (n) n.readStatus = 'READ';
     saveState();
     syncHeaderBadge();
+    renderNotifPopoverList();
     renderPage();
   }
 
@@ -280,6 +303,7 @@ export const INTERACTIONS_SCRIPT = `
     });
     saveState();
     syncHeaderBadge();
+    renderNotifPopoverList();
     toast('All notifications marked read', 'success');
     renderPage();
   }
@@ -1849,13 +1873,46 @@ export const INTERACTIONS_SCRIPT = `
     }
   }
 
+  function compressImageDataUrl(dataUrl, maxWidth, quality) {
+    return new Promise((resolve) => {
+      if (!dataUrl || !dataUrl.startsWith('data:image/') || dataUrl.startsWith('data:image/svg')) {
+        resolve(dataUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const mw = maxWidth || 1000;
+          const scale = img.width > mw ? mw / img.width : 1;
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) { resolve(dataUrl); return; }
+          ctx.drawImage(img, 0, 0, w, h);
+          const out = canvas.toDataURL('image/jpeg', quality || 0.78);
+          resolve(out && out.length < dataUrl.length ? out : dataUrl);
+        } catch {
+          resolve(dataUrl);
+        }
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+  }
+
   function readFileInputAsDataUrl(inputId) {
     return new Promise((resolve) => {
       const inp = document.getElementById(inputId);
       const file = inp && inp.files && inp.files[0];
       if (!file) { resolve(null); return; }
       const reader = new FileReader();
-      reader.onload = () => resolve({ fileName: file.name, dataUrl: String(reader.result || ''), status: 'SUBMITTED' });
+      reader.onload = async () => {
+        const compressed = await compressImageDataUrl(String(reader.result || ''), 1000, 0.78);
+        resolve({ fileName: file.name, dataUrl: compressed, status: 'SUBMITTED' });
+      };
       reader.onerror = () => resolve(null);
       reader.readAsDataURL(file);
     });
@@ -2072,9 +2129,10 @@ export const INTERACTIONS_SCRIPT = `
     const stu = getLearner(learnerId);
     if (!stu || !stu.documents[docIdx]) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
+      const compressed = await compressImageDataUrl(String(reader.result || ''), 1000, 0.78);
       stu.documents[docIdx].fileName = file.name;
-      stu.documents[docIdx].dataUrl = String(reader.result || '');
+      stu.documents[docIdx].dataUrl = compressed;
       stu.documents[docIdx].status = 'PENDING_VERIFICATION';
       stu.documents[docIdx].rejectionReason = '';
       pushNotification('OFFICE', 'NORMAL', 'Document Uploaded: ' + stu.fullName, stu.documents[docIdx].name + ' uploaded for verification.', 'students');
@@ -2130,6 +2188,8 @@ export const INTERACTIONS_SCRIPT = `
   }
 
   async function logoutUser() {
+    cleanupLeafletMap();
+    if (gpsSimTimer) { clearInterval(gpsSimTimer); gpsSimTimer = null; }
     await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     window.__authUser = null;
     updateSchoolBrandingUI();
@@ -2547,7 +2607,7 @@ export const INTERACTIONS_SCRIPT = `
         g.liveLat = pts[seg][0] + (pts[seg + 1][0] - pts[seg][0]) * t;
         g.liveLng = pts[seg][1] + (pts[seg + 1][1] - pts[seg][1]) * t;
         if (leafletVehicleMarker) leafletVehicleMarker.setLatLng([g.liveLat, g.liveLng]);
-        saveState();
+        saveState(true);
         syncGpsToServer();
       }, 1500);
     }
