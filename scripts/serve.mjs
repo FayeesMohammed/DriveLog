@@ -9,6 +9,24 @@ import {
 } from './auth-and-ai.mjs';
 loadEnvLocal();
 const authStore = new PersistentAuthStore();
+
+const gpsTrackingState = {
+  baseLat: 12.9716,
+  baseLng: 77.5946,
+  pickupLat: 12.9784,
+  pickupLng: 77.6408,
+  dropLat: 12.9611,
+  dropLng: 77.6012,
+  pickupLabel: 'Learner Pickup Point',
+  dropLabel: 'Drop Point',
+  simRunning: false,
+  useLiveGps: false,
+  progress: 0,
+  liveLat: 12.9716,
+  liveLng: 77.5946,
+  startedBy: '',
+  updatedAt: new Date().toISOString(),
+};
 import {
   AccountStatus,
   AnalyticsDatePreset,
@@ -889,6 +907,38 @@ const server = http.createServer(async (req, res) => {
         lng: body.lng ?? null,
         createdAt: new Date().toISOString(),
       }));
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/gps-tracking') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(gpsTrackingState));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/gps-tracking') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const allowedFields = [
+        'baseLat', 'baseLng', 'pickupLat', 'pickupLng', 'dropLat', 'dropLng',
+        'pickupLabel', 'dropLabel', 'simRunning', 'useLiveGps', 'progress',
+        'liveLat', 'liveLng', 'startedBy',
+      ];
+      for (const k of allowedFields) {
+        if (body[k] !== undefined) gpsTrackingState[k] = body[k];
+      }
+      gpsTrackingState.updatedAt = new Date().toISOString();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(gpsTrackingState));
       return;
     }
 

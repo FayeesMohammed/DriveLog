@@ -545,34 +545,49 @@ export const PORTAL_VIEWS_SCRIPT = `
       '</div>';
   }
 
-  // ==================== LIVE GPS PICKUP & DROP TRACKING (LEAFLET + OSM) ====================
+  // ==================== LIVE GPS PICKUP & DROP TRACKING (GOOGLE MAPS + LEAFLET) ====================
   function renderGpsTrackingPage() {
     const gps = appState.gpsTracking;
     const isInstructor = appState.role === 'INSTRUCTOR';
     const isLearner = appState.role === 'LEARNER';
+    const canControlTrip = isInstructor || appState.role === 'ADMIN' || appState.role === 'OFFICE';
     const distKm = (2.8 * (1 - gps.progress)).toFixed(1);
     const etaMins = Math.max(1, Math.round(12 * (1 - gps.progress)));
+    const gmapsUrl = 'https://www.google.com/maps/dir/?api=1&origin=' + gps.baseLat + ',' + gps.baseLng +
+      '&waypoints=' + gps.pickupLat + ',' + gps.pickupLng +
+      '&destination=' + gps.dropLat + ',' + gps.dropLng + '&travelmode=driving';
 
     return '' +
       '<div class="page-header">' +
-        '<div><h1>Live GPS Pickup & Drop Tracking</h1><p>OpenStreetMap live vehicle route from Driving School → Pickup Point → Drop Point (Asia/Kolkata).</p></div>' +
+        '<div><h1>Google Maps Pickup & Drop Live Tracking</h1><p>Real-time Google Maps route from School → Learner Pickup → Drop Point (Asia/Kolkata).</p></div>' +
         '<div class="toolbar">' +
-          '<button class="btn ' + (gps.simRunning ? 'danger' : 'primary') + '" onclick="toggleGpsSimulation()">' + (gps.simRunning ? '⏸ Pause Simulation' : '▶ Start Live Route Simulation') + '</button>' +
-          (isInstructor ? '<button class="btn ' + (gps.useLiveGps ? 'active' : '') + '" onclick="toggleBrowserGeolocation()">📍 ' + (gps.useLiveGps ? 'Using Browser GPS' : 'Use My Live GPS') + '</button>' : '') +
+          (canControlTrip ? '<button class="btn ' + (gps.simRunning ? 'danger' : 'primary') + '" onclick="toggleGpsSimulation()">' + (gps.simRunning ? '⏹ Stop Travel Simulation' : '▶ Start Travel Simulation') + '</button>' : '') +
+          (isInstructor ? '<button class="btn ' + (gps.useLiveGps ? 'active' : '') + '" onclick="toggleBrowserGeolocation()">📍 ' + (gps.useLiveGps ? 'Using Live GPS' : 'Use My Live GPS') + '</button>' : '') +
+          '<a class="btn" href="' + gmapsUrl + '" target="_blank" rel="noopener noreferrer">🗺️ Open in Google Maps ↗</a>' +
         '</div>' +
       '</div>' +
+      (isLearner ? '<div class="alert-box ' + (gps.simRunning || gps.useLiveGps ? 'success' : 'info') + '">' +
+        (gps.simRunning || gps.useLiveGps
+          ? '🚗 <strong>Live Tracking Active:</strong> Your tutor' + (gps.startedBy ? ' (' + esc(gps.startedBy) + ')' : '') + ' has started the trip. Watch the live vehicle marker below.'
+          : '⏳ <strong>Waiting for Tutor:</strong> Live tracking will begin automatically as soon as your instructor starts the travel simulation.') +
+      '</div>' : '') +
       '<div class="grid-3">' +
-        '<div class="card"><div class="kpi-label">Vehicle Status</div><div class="kpi-value" style="font-size:1.15rem;">' + (gps.simRunning ? 'En Route to Pickup / Drop' : gps.useLiveGps ? 'Live Browser GPS Active' : 'Standby at School') + '</div><div class="sub tabular">Lat: ' + gps.liveLat.toFixed(4) + ', Lng: ' + gps.liveLng.toFixed(4) + '</div></div>' +
-        '<div class="card"><div class="kpi-label">Estimated Time (ETA)</div><div class="kpi-value text-primary">' + etaMins + ' mins</div><div class="sub tabular">Distance remaining: ' + distKm + ' km</div></div>' +
-        '<div class="card"><div class="kpi-label">Pickup & Drop Route</div><div class="sub">Pickup: <strong>' + esc(gps.pickupLabel) + '</strong></div><div class="sub">Drop: <strong>' + esc(gps.dropLabel) + '</strong></div></div>' +
+        '<div class="card"><div class="kpi-label">Vehicle Status</div><div class="kpi-value" style="font-size:1.12rem;">' + (gps.simRunning ? 'Tutor Trip Active — En Route' : gps.useLiveGps ? 'Live Browser GPS Active' : 'Standby at School') + '</div><div class="sub tabular">Lat: ' + Number(gps.liveLat).toFixed(4) + ', Lng: ' + Number(gps.liveLng).toFixed(4) + '</div></div>' +
+        '<div class="card"><div class="kpi-label">Estimated Time (ETA)</div><div class="kpi-value text-primary">' + (gps.simRunning ? etaMins + ' mins' : '—') + '</div><div class="sub tabular">Distance remaining: ' + distKm + ' km</div></div>' +
+        '<div class="card"><div class="kpi-label">Learner Pickup & Drop Pins</div><div class="sub">📍 Pickup: <strong>' + esc(gps.pickupLabel) + '</strong> (' + Number(gps.pickupLat).toFixed(4) + ', ' + Number(gps.pickupLng).toFixed(4) + ')</div><div class="sub">🏁 Drop: <strong>' + esc(gps.dropLabel) + '</strong> (' + Number(gps.dropLat).toFixed(4) + ', ' + Number(gps.dropLng).toFixed(4) + ')</div></div>' +
       '</div>' +
-      (isLearner ? '<div class="card"><div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">' +
-        '<div class="form-group" style="flex:1;margin:0;"><label>Update Pickup Address / Landmark</label><input class="text-input" id="gps-pickup-label" value="' + esc(gps.pickupLabel) + '" /></div>' +
-        '<div class="form-group" style="flex:1;margin:0;"><label>Update Drop Address / Landmark</label><input class="text-input" id="gps-drop-label" value="' + esc(gps.dropLabel) + '" /></div>' +
-        '<button class="btn primary" onclick="saveLearnerPickupDrop()">Save Pins</button>' +
-      '</div></div>' : '') +
+      '<div class="card">' +
+        '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">' +
+          '<div class="form-group" style="flex:1;min-width:180px;margin:0;"><label>Pickup Point Name / Landmark</label><input class="text-input" id="gps-pickup-label" value="' + esc(gps.pickupLabel) + '" /></div>' +
+          '<div class="form-group" style="flex:1;min-width:180px;margin:0;"><label>Drop Point Name / Landmark</label><input class="text-input" id="gps-drop-label" value="' + esc(gps.dropLabel) + '" /></div>' +
+          '<button class="btn" onclick="setMapPinMode(\\'pickup\\')">📍 Click Map for Pickup</button>' +
+          '<button class="btn" onclick="setMapPinMode(\\'drop\\')">🏁 Click Map for Drop</button>' +
+          '<button class="btn primary" onclick="saveLearnerPickupDrop()">Save Pins</button>' +
+        '</div>' +
+        '<div id="gps-pin-hint" class="sub" style="margin-top:6px;"></div>' +
+      '</div>' +
       '<div class="card" style="padding:0;overflow:hidden;">' +
-        '<div id="leaflet-map" style="height:420px;width:100%;z-index:1;"></div>' +
+        '<div id="leaflet-map" style="height:430px;width:100%;z-index:1;"></div>' +
       '</div>';
   }
 

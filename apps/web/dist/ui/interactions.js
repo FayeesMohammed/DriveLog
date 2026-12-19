@@ -694,9 +694,9 @@ export const INTERACTIONS_SCRIPT = `
       fullName,
       phone,
       email: '',
-      courseId: crs.id,
+      courseId: crs ? crs.id : '',
       instructorId: document.getElementById('m-stu-inst').value,
-      lessonsTotal: crs.lessonCount,
+      lessonsTotal: crs ? crs.lessonCount : 0,
       lessonsCompleted: 0,
       existingLicenceStatus: 'NONE',
       licenceStage: 'LL_APPLICATION',
@@ -706,9 +706,32 @@ export const INTERACTIONS_SCRIPT = `
       attendance: [],
       documents: [{ name: 'ID Proof', status: 'PENDING' }],
     });
+    if (crs) {
+      const gstAmt = Math.round((crs.basePrice * crs.gstPercent) / 100);
+      const govtAmt = crs.requiresLicenceTrack ? 1500 : 0;
+      const invNum = 'INV-2026-00' + (appState.invoices.length + 1);
+      appState.invoices.unshift({
+        id: 'inv-' + Date.now(),
+        invoiceNumber: invNum,
+        learnerId: newId,
+        title: crs.name + (govtAmt ? ' + RTO Fees' : ''),
+        schoolFeesSubtotal: crs.basePrice,
+        gstAmount: gstAmt,
+        govtFees: govtAmt,
+        grandTotal: crs.basePrice + gstAmt + govtAmt,
+        status: 'UNPAID',
+        issuedAt: new Date().toISOString(),
+        paidAt: '',
+        paymentMethod: '', utrNumber: '', proofScreenshot: '', rejectionReason: '',
+        lines: [
+          { desc: crs.name, category: crs.productType === 'COURSE_PACKAGE' ? 'COURSE_FEE' : 'EXTRA_LESSON', isGovt: false, amount: crs.basePrice, gst: gstAmt },
+          ...(govtAmt ? [{ desc: 'RTO LL + DL Statutory Fee', category: 'GOVT_FEE', isGovt: true, amount: govtAmt, gst: 0 }] : []),
+        ],
+      });
+    }
     saveState();
     closeDynamicModal();
-    toast('Learner ' + fullName + ' added & credentials saved', 'success');
+    toast('Learner ' + fullName + ' added' + (crs ? ' & GST invoice generated' : ''), 'success');
     renderPage();
     showCredentialSlip(fullName, 'Learner', username, password);
   }
@@ -1256,17 +1279,41 @@ export const INTERACTIONS_SCRIPT = `
   }
 
   function openCreateInvoiceModal() {
-    showDynamicModal('Create GST Invoice', '' +
+    showDynamicModal('Create GST Invoice (Auto-Calculated)', '' +
       '<form onsubmit="submitCreateInvoice(event)">' +
-        '<div class="form-group"><label>Learner</label><select class="select-input" id="m-inv-stu">' + appState.learners.map((l) => '<option value="' + l.id + '">' + esc(l.fullName) + '</option>').join('') + '</select></div>' +
-        '<div class="form-group"><label>Description *</label><input class="text-input" id="m-inv-desc" required value="Extra Practical Sessions (2 hrs)" /></div>' +
+        '<div class="form-group"><label>Learner *</label><select class="select-input" id="m-inv-stu" onchange="autoFillInvoiceFromLearner()">' + appState.learners.map((l) => '<option value="' + l.id + '">' + esc(l.fullName) + '</option>').join('') + '</select></div>' +
+        '<div class="form-group"><label>Description *</label><input class="text-input" id="m-inv-desc" required /></div>' +
         '<div class="form-grid">' +
-          '<div class="form-group"><label>School Fee (₹) *</label><input class="text-input" id="m-inv-fee" type="number" required value="1200" /></div>' +
-          '<div class="form-group"><label>Pass-Through Govt Fee (₹)</label><input class="text-input" id="m-inv-govt" type="number" value="0" /></div>' +
+          '<div class="form-group"><label>School Fee (₹) *</label><input class="text-input" id="m-inv-fee" type="number" required oninput="updateInvoiceModalPreview()" /></div>' +
+          '<div class="form-group"><label>Pass-Through Govt Fee (₹)</label><input class="text-input" id="m-inv-govt" type="number" value="0" oninput="updateInvoiceModalPreview()" /></div>' +
         '</div>' +
+        '<div class="alert-box info" id="m-inv-preview">GST (18%): ₹0.00 • Grand Total: ₹0.00</div>' +
         '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Issue Invoice</button></div>' +
       '</form>'
     );
+    autoFillInvoiceFromLearner();
+  }
+  function autoFillInvoiceFromLearner() {
+    const stuId = document.getElementById('m-inv-stu')?.value;
+    const stu = getLearner(stuId);
+    const crs = stu ? getCourse(stu.courseId) : null;
+    if (crs) {
+      document.getElementById('m-inv-desc').value = crs.name;
+      document.getElementById('m-inv-fee').value = String(crs.basePrice || 0);
+      document.getElementById('m-inv-govt').value = String(crs.requiresLicenceTrack ? 1500 : 0);
+    } else {
+      document.getElementById('m-inv-desc').value = 'Driving Lesson Fee';
+      document.getElementById('m-inv-fee').value = '1000';
+      document.getElementById('m-inv-govt').value = '0';
+    }
+    updateInvoiceModalPreview();
+  }
+  function updateInvoiceModalPreview() {
+    const fee = Number(document.getElementById('m-inv-fee')?.value || 0);
+    const govt = Number(document.getElementById('m-inv-govt')?.value || 0);
+    const gst = Math.round(fee * 0.18);
+    const el = document.getElementById('m-inv-preview');
+    if (el) el.innerHTML = 'GST (18%): <strong class="tabular">' + fmtINR(gst) + '</strong> • Grand Total: <strong class="tabular">' + fmtINR(fee + gst + govt) + '</strong>';
   }
   function submitCreateInvoice(ev) {
     ev.preventDefault();
@@ -1352,18 +1399,54 @@ export const INTERACTIONS_SCRIPT = `
   }
 
   // ==================== PAYROLL, MOCK TEST, EXPORTS ====================
-  function recalculatePayroll() {
-    const batch = appState.payrollBatches[0];
-    batch.items.forEach((it) => {
-      const inst = getInstructor(it.instructorId);
-      if (inst) { it.lessons = inst.completedLessonsCount; it.rate = inst.payoutRate; it.gross = it.lessons * it.rate; it.net = it.gross + it.bonus - it.deductions; }
+  function buildDynamicPayrollItems() {
+    return appState.instructors.map((inst) => {
+      const completedFromBookings = appState.bookings.filter((b) => b.instructorId === inst.id && b.status === 'COMPLETED').length;
+      const lessons = Math.max(inst.completedLessonsCount || 0, completedFromBookings);
+      const rate = Number(inst.payoutRate || 0);
+      const base = Number(inst.baseSalary || 0);
+      let gross = 0;
+      if (inst.payoutType === 'MONTHLY_FIXED') gross = base > 0 ? base : rate;
+      else if (inst.payoutType === 'HYBRID') gross = base + (lessons * rate);
+      else gross = lessons * rate;
+
+      let deductions = 0;
+      appState.vehicles.forEach((v) => {
+        if (inst.assignedVehicleId === v.id) {
+          (v.fines || []).forEach((f) => {
+            if (f.attributedTo === 'INSTRUCTOR' && !f.settled) deductions += Number(f.amount || 0);
+          });
+        }
+      });
+      const bonus = 0;
+      const net = Math.max(0, gross + bonus - deductions);
+      return { instructorId: inst.id, lessons, rate, gross, bonus, deductions, net };
     });
+  }
+
+  function recalculatePayroll() {
+    if (!appState.instructors.length) {
+      toast('Add at least one instructor first to calculate payroll', 'error');
+      return;
+    }
+    const items = buildDynamicPayrollItems();
+    const nowIst = new Date(Date.now() + 330 * 60000);
+    const monthLabel = nowIst.toLocaleString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+    const existing = appState.payrollBatches[0];
+    appState.payrollBatches = [{
+      id: existing ? existing.id : ('pay-' + Date.now()),
+      batchNumber: existing ? existing.batchNumber : ('PAY-' + nowIst.getUTCFullYear() + '-' + String(nowIst.getUTCMonth() + 1).padStart(2, '0')),
+      period: monthLabel + ' (Calculated from Live Entries)',
+      status: existing && existing.status === 'PAID' ? 'PAID' : 'CALCULATED',
+      items,
+    }];
     saveState();
-    toast('Payroll recalculated from completed lessons', 'success');
+    toast('Payroll calculated from entered instructors, lessons & fines', 'success');
     renderPage();
   }
   function advancePayrollStatus() {
     const batch = appState.payrollBatches[0];
+    if (!batch) return;
     batch.status = batch.status === 'CALCULATED' ? 'APPROVED' : 'PAID';
     saveState();
     toast('Payroll batch marked ' + fmtEnum(batch.status), 'success');
@@ -1880,7 +1963,46 @@ export const INTERACTIONS_SCRIPT = `
 
   let leafletMapInstance = null;
   let leafletVehicleMarker = null;
+  let leafletPickupMarker = null;
+  let leafletDropMarker = null;
+  let leafletRouteLine = null;
   let gpsSimTimer = null;
+  let gpsPollTimer = null;
+  let mapPinMode = null;
+
+  function setMapPinMode(mode) {
+    mapPinMode = mode;
+    const hint = document.getElementById('gps-pin-hint');
+    if (hint) hint.textContent = mode === 'pickup'
+      ? '👆 Click anywhere on the map below to set the Learner Pickup Point.'
+      : '👆 Click anywhere on the map below to set the Drop Point.';
+  }
+
+  async function syncGpsToServer() {
+    try {
+      await fetch('/api/gps-tracking', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(appState.gpsTracking),
+      });
+    } catch {}
+  }
+
+  async function pollGpsFromServer() {
+    try {
+      const res = await fetch('/api/gps-tracking');
+      if (!res.ok) return;
+      const srv = await res.json();
+      const canControlTrip = appState.role === 'INSTRUCTOR' || appState.role === 'ADMIN' || appState.role === 'OFFICE';
+      if (!canControlTrip || !appState.gpsTracking.simRunning) {
+        const changed = srv.liveLat !== appState.gpsTracking.liveLat || srv.simRunning !== appState.gpsTracking.simRunning || srv.pickupLat !== appState.gpsTracking.pickupLat;
+        Object.assign(appState.gpsTracking, srv);
+        saveState();
+        if (leafletVehicleMarker) leafletVehicleMarker.setLatLng([srv.liveLat, srv.liveLng]);
+        if (changed && appState.page === 'tracking') renderPage();
+      }
+    } catch {}
+  }
 
   function initLeafletMap() {
     const el = document.getElementById('leaflet-map');
@@ -1888,18 +2010,49 @@ export const INTERACTIONS_SCRIPT = `
     if (leafletMapInstance) { leafletMapInstance.remove(); leafletMapInstance = null; }
     const g = appState.gpsTracking;
     leafletMapInstance = L.map('leaflet-map').setView([g.liveLat, g.liveLng], 13);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-    }).addTo(leafletMapInstance);
+
+    const gMapsRoad = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+      attribution: 'Map data &copy; Google Maps',
+      maxZoom: 20,
+    });
+    const gMapsHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+      attribution: 'Map data &copy; Google Maps',
+      maxZoom: 20,
+    });
+    gMapsRoad.addTo(leafletMapInstance);
+    L.control.layers({ 'Google Maps': gMapsRoad, 'Google Satellite': gMapsHybrid }).addTo(leafletMapInstance);
 
     L.marker([g.baseLat, g.baseLng]).addTo(leafletMapInstance).bindPopup('<b>Apex Driving Academy</b><br/>Base School');
-    L.marker([g.pickupLat, g.pickupLng]).addTo(leafletMapInstance).bindPopup('<b>Pickup:</b> ' + esc(g.pickupLabel));
-    L.marker([g.dropLat, g.dropLng]).addTo(leafletMapInstance).bindPopup('<b>Drop:</b> ' + esc(g.dropLabel));
-    L.polyline([[g.baseLat, g.baseLng], [g.pickupLat, g.pickupLng], [g.dropLat, g.dropLng]], { color: '#0284C7', weight: 4, dashArray: '6, 6' }).addTo(leafletMapInstance);
+    leafletPickupMarker = L.marker([g.pickupLat, g.pickupLng]).addTo(leafletMapInstance).bindPopup('<b>Pickup:</b> ' + esc(g.pickupLabel));
+    leafletDropMarker = L.marker([g.dropLat, g.dropLng]).addTo(leafletMapInstance).bindPopup('<b>Drop:</b> ' + esc(g.dropLabel));
+    leafletRouteLine = L.polyline([[g.baseLat, g.baseLng], [g.pickupLat, g.pickupLng], [g.dropLat, g.dropLng]], { color: '#0284C7', weight: 4, dashArray: '6, 6' }).addTo(leafletMapInstance);
 
-    leafletVehicleMarker = L.circleMarker([g.liveLat, g.liveLng], { radius: 10, color: '#FFFFFF', weight: 3, fillColor: '#DC2626', fillOpacity: 1 })
+    leafletVehicleMarker = L.circleMarker([g.liveLat, g.liveLng], { radius: 11, color: '#FFFFFF', weight: 3, fillColor: '#DC2626', fillOpacity: 1 })
       .addTo(leafletMapInstance)
       .bindPopup('<b>Training Vehicle</b><br/>Live GPS');
+
+    leafletMapInstance.on('click', (ev) => {
+      if (!mapPinMode) return;
+      if (mapPinMode === 'pickup') {
+        g.pickupLat = ev.latlng.lat;
+        g.pickupLng = ev.latlng.lng;
+        toast('Pickup pin placed on Google Map', 'success');
+      } else if (mapPinMode === 'drop') {
+        g.dropLat = ev.latlng.lat;
+        g.dropLng = ev.latlng.lng;
+        toast('Drop pin placed on Google Map', 'success');
+      }
+      mapPinMode = null;
+      saveState();
+      syncGpsToServer();
+      renderPage();
+    });
+
+    if (!gpsPollTimer) {
+      gpsPollTimer = setInterval(() => {
+        if (appState.page === 'tracking') pollGpsFromServer();
+      }, 1500);
+    }
   }
 
   function toggleGpsSimulation() {
@@ -1908,6 +2061,7 @@ export const INTERACTIONS_SCRIPT = `
     if (gpsSimTimer) { clearInterval(gpsSimTimer); gpsSimTimer = null; }
     if (g.simRunning) {
       g.useLiveGps = false;
+      g.startedBy = (window.__authUser && window.__authUser.full_name) || 'Instructor';
       gpsSimTimer = setInterval(() => {
         if (!appState.gpsTracking.simRunning) return;
         appState.gpsTracking.progress = (appState.gpsTracking.progress + 0.05) % 1;
@@ -1919,9 +2073,11 @@ export const INTERACTIONS_SCRIPT = `
         g.liveLng = pts[seg][1] + (pts[seg + 1][1] - pts[seg][1]) * t;
         if (leafletVehicleMarker) leafletVehicleMarker.setLatLng([g.liveLat, g.liveLng]);
         saveState();
+        syncGpsToServer();
       }, 1500);
     }
     saveState();
+    syncGpsToServer();
     renderPage();
   }
   function toggleBrowserGeolocation() {
@@ -1934,18 +2090,21 @@ export const INTERACTIONS_SCRIPT = `
         (pos) => {
           g.liveLat = pos.coords.latitude;
           g.liveLng = pos.coords.longitude;
+          g.startedBy = (window.__authUser && window.__authUser.full_name) || 'Instructor';
           saveState();
-          toast('Live GPS coordinates locked', 'success');
+          syncGpsToServer();
+          toast('Live GPS coordinates locked & shared', 'success');
           renderPage();
         },
         () => {
           g.useLiveGps = false;
-          toast('Location permission denied — use Route Simulation instead', 'error');
+          toast('Location permission denied — use Travel Simulation instead', 'error');
           renderPage();
         },
       );
     } else {
       saveState();
+      syncGpsToServer();
       renderPage();
     }
   }
@@ -1953,7 +2112,8 @@ export const INTERACTIONS_SCRIPT = `
     appState.gpsTracking.pickupLabel = document.getElementById('gps-pickup-label').value.trim() || 'Pickup Point';
     appState.gpsTracking.dropLabel = document.getElementById('gps-drop-label').value.trim() || 'Drop Point';
     saveState();
-    toast('Pickup & Drop pins updated', 'success');
+    syncGpsToServer();
+    toast('Pickup & Drop pins saved & synced', 'success');
     renderPage();
   }
 
