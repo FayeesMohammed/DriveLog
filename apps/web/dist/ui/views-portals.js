@@ -46,9 +46,7 @@ export const PORTAL_VIEWS_SCRIPT = `
     const myPay = batch ? batch.items.find((x) => x.instructorId === inst.id) : null;
     const unread = getUnreadCountForRole('INSTRUCTOR');
 
-    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
-      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>Welcome, ' + esc(inst.fullName) + '</h1><p>Today\\'s schedule, assigned learners, vehicle status, and earnings.</p></div>' +
         '<div class="toolbar">' +
@@ -83,9 +81,7 @@ export const PORTAL_VIEWS_SCRIPT = `
     const myBookings = appState.calView === 'LIST' || appState.calView === 'ALL'
       ? allMine
       : allMine.filter((b) => isIsoInIstPeriod(b.startAtUtc, appState.calView));
-    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
-      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>My Lesson Schedule</h1><p>All upcoming and completed sessions in Asia/Kolkata (IST).</p></div>' +
         '<div class="toolbar">' +
@@ -117,9 +113,7 @@ export const PORTAL_VIEWS_SCRIPT = `
   function renderInstructorLearners() {
     const instId = appState.activeInstructorId;
     const rows = appState.learners.filter((l) => l.instructorId === instId);
-    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
-      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>My Assigned Learners</h1><p>Track lesson progress, skill averages, licence stage, and mock test readiness.</p></div>' +
       '</div>' +
@@ -139,9 +133,7 @@ export const PORTAL_VIEWS_SCRIPT = `
   }
 
   function renderInstructorVehicles() {
-    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
-      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>Assigned Vehicles</h1><p>Inspect vehicle status, log fuel expenses, or report a breakdown immediately.</p></div>' +
       '</div>' +
@@ -215,7 +207,7 @@ export const PORTAL_VIEWS_SCRIPT = `
     const pct = stu.lessonsTotal > 0 ? Math.round((stu.lessonsCompleted / stu.lessonsTotal) * 100) : 0;
     const curIdx = Math.max(0, LICENCE_STAGES.findIndex((s) => s.key === stu.licenceStage));
 
-    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
+    const pendingDocs = stu ? (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length : 0;
     return '' +
       (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
@@ -289,9 +281,7 @@ export const PORTAL_VIEWS_SCRIPT = `
     const myBookings = appState.calView === 'LIST' || appState.calView === 'ALL'
       ? allMine
       : allMine.filter((b) => isIsoInIstPeriod(b.startAtUtc, appState.calView));
-    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
-      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>My Bookings & Self-Book</h1><p>Book available driving slots in IST or manage upcoming lessons.</p></div>' +
         '<div class="toolbar">' +
@@ -338,7 +328,7 @@ export const PORTAL_VIEWS_SCRIPT = `
           '<span class="pill indigo">' + esc(crs.code) + '</span>' +
           '<h2 style="margin-top:8px;">' + esc(crs.name) + '</h2>' +
           '<div class="sub" style="margin-bottom:12px;">Assigned Instructor: <strong>' + esc(inst ? inst.fullName : '—') + '</strong> • Duration: ' + crs.durationMins + ' mins/lesson</div>' +
-          '<div style="display:flex;justify-content:space-between;font-size:0.84rem;margin-bottom:6px;"><span>Practical Lessons Completed</span><strong class="tabular">' + stu.lessonsCompleted + ' / ' + stu.lessonsTotal + ' (' + pct + '%)</strong></div>' +
+          '<div style="display:flex;justify-content:space-between;font-size:0.84rem;margin-bottom:6px;"><span>Practical Lessons Completed</span><strong class="tabular">' + (stu ? stu.lessonsCompleted : 0) + ' / ' + (stu ? stu.lessonsTotal : 0) + ' (' + pct + '%)</strong></div>' +
           '<div class="progress-track" style="margin-bottom:14px;"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
             '<span class="pill success">Simulator Included</span>' +
@@ -387,7 +377,7 @@ export const PORTAL_VIEWS_SCRIPT = `
     const lang = mockQuizState.lang;
     const questions = mockQuizState.batch;
 
-    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
+    const pendingDocs = stu ? (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length : 0;
     return '' +
       (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
@@ -470,9 +460,9 @@ export const PORTAL_VIEWS_SCRIPT = `
   }
 
   function renderLearnerFinance() {
-    const stu = getLearner(appState.activeLearnerId);
+    const stu = getLearner(appState.activeLearnerId) || { id: appState.activeLearnerId || 'stu-self', documents: [] };
     const myInvoices = appState.invoices.filter((i) => i.learnerId === stu.id);
-    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
+    const pendingDocs = stu ? (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length : 0;
     return '' +
       (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
@@ -558,7 +548,8 @@ export const PORTAL_VIEWS_SCRIPT = `
 
   // ==================== TEST GUIDE & DO'S / DON'TS ====================
   function renderTestGuidePage() {
-    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
+    const stu = appState.role === 'LEARNER' ? getLearner(appState.activeLearnerId) : null;
+    const pendingDocs = stu ? (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length : 0;
     return '' +
       (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
@@ -761,7 +752,8 @@ export const PORTAL_VIEWS_SCRIPT = `
     if (appState.notifFilter === 'UNREAD') rows = rows.filter((n) => n.readStatus === 'UNREAD');
     if (appState.notifFilter === 'URGENT') rows = rows.filter((n) => n.priority === 'URGENT');
 
-    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
+    const stu = appState.role === 'LEARNER' ? getLearner(appState.activeLearnerId) : null;
+    const pendingDocs = stu ? (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length : 0;
     return '' +
       (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
