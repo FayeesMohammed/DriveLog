@@ -607,12 +607,18 @@ export class PersistentAuthStore {
     return this.sanitize(rec);
   }
 
-  resetPassword({ linked_entity_id, username, newPassword }) {
+  resetPassword({ linked_entity_id, username, newPassword, school_id, is_super_admin }) {
     if (!newPassword || String(newPassword).length < 3) throw new Error('New password must be at least 3 characters');
-    const user = this.users.find((u) =>
-      (linked_entity_id && u.linked_entity_id === linked_entity_id) ||
-      (username && u.username.toLowerCase() === String(username).toLowerCase())
-    );
+    const user = this.users.find((u) => {
+      const matchIdentity =
+        (linked_entity_id && u.linked_entity_id === linked_entity_id) ||
+        (username && u.username.toLowerCase() === String(username).toLowerCase());
+      if (!matchIdentity) return false;
+      if (!is_super_admin && school_id && school_id !== 'ALL_SCHOOLS') {
+        return (u.school_id || DEFAULT_SCHOOL_ID) === school_id;
+      }
+      return true;
+    });
     if (!user) throw new Error('Account not found for password reset');
     user.password_hash = hashPassword(newPassword);
     user.must_change_password = true;

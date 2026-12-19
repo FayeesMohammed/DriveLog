@@ -1095,7 +1095,11 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const body = await readJsonBody(req);
-      const user = authStore.resetPassword(body);
+      const user = authStore.resetPassword({
+        ...body,
+        school_id: sessionUser.school_id || DEFAULT_SCHOOL_ID,
+        is_super_admin: Boolean(sessionUser.is_super_admin),
+      });
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ user }));
       return;
