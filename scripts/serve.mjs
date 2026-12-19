@@ -913,8 +913,9 @@ async function savePersistedUiState(nextState, schoolId = DEFAULT_SCHOOL_ID) {
   const cfg = getSupabaseConfig();
   if (!cfg) return;
   const stateKey = sid === DEFAULT_SCHOOL_ID ? 'ui_state' : `ui_state:${sid}`;
+  const nowIso = new Date().toISOString();
   try {
-    const resp = await fetch(`${cfg.url}/rest/v1/driveflow_app_state?on_conflict=id`, {
+    let resp = await fetch(`${cfg.url}/rest/v1/driveflow_app_state?on_conflict=id`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -926,11 +927,28 @@ async function savePersistedUiState(nextState, schoolId = DEFAULT_SCHOOL_ID) {
         id: stateKey,
         school_id: sid,
         state_json: nextState,
-        updated_at: new Date().toISOString(),
+        updated_at: nowIso,
       }),
     });
+    if (!resp.ok && resp.status === 400) {
+      resp = await fetch(`${cfg.url}/rest/v1/driveflow_app_state?on_conflict=id`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+          Prefer: 'resolution=merge-duplicates',
+        },
+        body: JSON.stringify({
+          id: stateKey,
+          state_json: nextState,
+          updated_at: nowIso,
+        }),
+      });
+    }
     if (!resp.ok) {
-      console.warn(`[ui-state] Supabase save failed (${resp.status})`);
+      const errTxt = await resp.text().catch(() => '');
+      console.warn(`[ui-state] Supabase save failed (${resp.status}): ${errTxt}`);
     }
   } catch (err) {
     console.warn('[ui-state] Supabase save error:', err instanceof Error ? err.message : String(err));
@@ -954,6 +972,41 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', `http://localhost:${port}`);
     const sessionUser = verifySessionCookie(req, authStore);
+
+    if (req.method === 'GET' && url.pathname === '/api/system/persistence-status') {
+      if (!sessionUser || sessionUser.role !== 'admin') {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden' }));
+        return;
+      }
+      const cfg = getSupabaseConfig();
+      let supabaseReachable = false;
+      let stateTableOk = false;
+      let schoolsTableOk = false;
+      if (cfg) {
+        try {
+          const r1 = await fetch(`${cfg.url}/rest/v1/driveflow_app_state?select=id&limit=1`, {
+            headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` },
+          });
+          supabaseReachable = true;
+          stateTableOk = r1.ok;
+          const r2 = await fetch(`${cfg.url}/rest/v1/schools?select=id&limit=1`, {
+            headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` },
+          });
+          schoolsTableOk = r2.ok;
+        } catch {}
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        supabaseConfigured: Boolean(cfg),
+        supabaseReachable,
+        stateTableOk,
+        schoolsTableOk,
+        schoolsCount: authStore.schools.length,
+        usersCount: authStore.users.length,
+      }));
+      return;
+    }
 
     if (req.method === 'GET' && url.pathname === '/api/auth/session') {
       res.writeHead(200, { 'Content-Type': 'application/json' });

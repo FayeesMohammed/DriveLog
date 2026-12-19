@@ -88,6 +88,30 @@ export class PersistentAuthStore {
     return school ? school.school_name : DEFAULT_SCHOOL_NAME;
   }
 
+  async syncAuthBackupToSupabase() {
+    const cfg = getSupabaseConfig();
+    if (!cfg) return false;
+    try {
+      const resp = await fetch(`${cfg.url}/rest/v1/driveflow_app_state?on_conflict=id`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+          Prefer: 'resolution=merge-duplicates',
+        },
+        body: JSON.stringify({
+          id: 'auth_registry_backup',
+          state_json: { schools: this.schools, users: this.users },
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      return resp.ok;
+    } catch {
+      return false;
+    }
+  }
+
   async syncSchoolToSupabase(schoolRecord) {
     const cfg = getSupabaseConfig();
     if (!cfg) return;
@@ -108,13 +132,32 @@ export class PersistentAuthStore {
     } catch (err) {
       console.warn('[auth] Supabase school sync error:', err instanceof Error ? err.message : String(err));
     }
+    await this.syncAuthBackupToSupabase();
   }
 
   async syncToSupabase(userRecord) {
     const cfg = getSupabaseConfig();
     if (!cfg) return;
+    const basePayload = {
+      id: userRecord.id,
+      username: userRecord.username,
+      password_hash: userRecord.password_hash,
+      role: userRecord.role,
+      full_name: userRecord.full_name,
+      phone: userRecord.phone || null,
+      email: userRecord.email || null,
+      linked_entity_id: userRecord.linked_entity_id || null,
+      must_change_password: Boolean(userRecord.must_change_password),
+      created_at: userRecord.created_at,
+      updated_at: userRecord.updated_at,
+    };
+    const fullPayload = {
+      ...basePayload,
+      school_id: userRecord.school_id || DEFAULT_SCHOOL_ID,
+      school_name: userRecord.school_name || this.getSchoolName(userRecord.school_id),
+    };
     try {
-      const resp = await fetch(`${cfg.url}/rest/v1/users?on_conflict=username`, {
+      let resp = await fetch(`${cfg.url}/rest/v1/users?on_conflict=username`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -122,34 +165,60 @@ export class PersistentAuthStore {
           Authorization: `Bearer ${cfg.key}`,
           Prefer: 'resolution=merge-duplicates',
         },
-        body: JSON.stringify({
-          id: userRecord.id,
-          username: userRecord.username,
-          password_hash: userRecord.password_hash,
-          role: userRecord.role,
-          full_name: userRecord.full_name,
-          phone: userRecord.phone || null,
-          email: userRecord.email || null,
-          school_id: userRecord.school_id || DEFAULT_SCHOOL_ID,
-          school_name: userRecord.school_name || this.getSchoolName(userRecord.school_id),
-          linked_entity_id: userRecord.linked_entity_id || null,
-          must_change_password: Boolean(userRecord.must_change_password),
-          created_at: userRecord.created_at,
-          updated_at: userRecord.updated_at,
-        }),
+        body: JSON.stringify(fullPayload),
       });
+      if (!resp.ok && resp.status === 400) {
+        resp = await fetch(`${cfg.url}/rest/v1/users?on_conflict=username`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: cfg.key,
+            Authorization: `Bearer ${cfg.key}`,
+            Prefer: 'resolution=merge-duplicates',
+          },
+          body: JSON.stringify(basePayload),
+        });
+      }
       if (!resp.ok) {
         console.warn(`[auth] Supabase user sync failed (${resp.status}) for ${userRecord.username}`);
       }
     } catch (err) {
       console.warn('[auth] Supabase user sync error:', err instanceof Error ? err.message : String(err));
     }
+    await this.syncAuthBackupToSupabase();
   }
 
   async loadFromSupabase() {
     const cfg = getSupabaseConfig();
     if (!cfg) return;
     try {
+      // 0. Load backup registry from driveflow_app_state (works even if 002 migration wasn't run)
+      const bakResp = await fetch(`${cfg.url}/rest/v1/driveflow_app_state?id=eq.auth_registry_backup&select=state_json`, {
+        headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` },
+      });
+      if (bakResp.ok) {
+        const bakRows = await bakResp.json();
+        const bak = bakRows?.[0]?.state_json;
+        if (bak && typeof bak === 'object') {
+          if (Array.isArray(bak.schools)) {
+            const byId = new Map(this.schools.map((s) => [s.id, s]));
+            for (const s of bak.schools) { if (s && s.id) byId.set(s.id, s); }
+            this.schools = Array.from(byId.values());
+          }
+          if (Array.isArray(bak.users)) {
+            const byU = new Map(this.users.map((u) => [String(u.username).toLowerCase(), u]));
+            for (const u of bak.users) {
+              const k = String(u?.username || '').toLowerCase();
+              if (!k) continue;
+              const cur = byU.get(k);
+              if (!cur || new Date(u.updated_at || 0).getTime() >= new Date(cur.updated_at || 0).getTime()) {
+                byU.set(k, u);
+              }
+            }
+            this.users = Array.from(byU.values());
+          }
+        }
+      }
       const schResp = await fetch(`${cfg.url}/rest/v1/schools?select=*`, {
         headers: {
           apikey: cfg.key,
