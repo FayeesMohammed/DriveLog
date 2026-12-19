@@ -150,6 +150,32 @@ export class PersistentAuthStore {
     const cfg = getSupabaseConfig();
     if (!cfg) return;
     try {
+      const schResp = await fetch(`${cfg.url}/rest/v1/schools?select=*`, {
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      });
+      if (schResp.ok) {
+        const remoteSchools = await schResp.json();
+        if (Array.isArray(remoteSchools)) {
+          const byId = new Map();
+          for (const s of this.schools) byId.set(s.id, s);
+          for (const rs of remoteSchools) {
+            if (rs && rs.id) byId.set(rs.id, rs);
+          }
+          this.schools = Array.from(byId.values());
+          const remoteSchoolIds = new Set(remoteSchools.map((s) => s.id));
+          for (const s of this.schools) {
+            if (!remoteSchoolIds.has(s.id)) {
+              await this.syncSchoolToSupabase(s);
+            }
+          }
+        }
+      } else {
+        console.warn(`[auth] Supabase schools load failed (${schResp.status})`);
+      }
+
       const resp = await fetch(`${cfg.url}/rest/v1/users?select=*`, {
         headers: {
           apikey: cfg.key,
