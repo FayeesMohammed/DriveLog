@@ -1,0 +1,1 @@
+{"version":3,"file":"payroll-console.d.ts","sourceRoot":"","sources":["../src/payroll-console.ts"],"names":[],"mappings":"AAAA,MAAM,MAAM,aAAa,GACrB,iBAAiB,GACjB,sBAAsB,GACtB,qBAAqB,GACrB,wBAAwB,CAAC;AAE7B,eAAO,MAAM,gBAAgB,EAAE,SAAS;IAAE,EAAE,EAAE,aAAa,CAAC;IAAC,KAAK,EAAE,MAAM,CAAA;CAAE,EAK3E,CAAC"}

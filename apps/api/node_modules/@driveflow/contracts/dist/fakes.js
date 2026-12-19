@@ -199,4 +199,20 @@ export class FakeInternalAssessmentLookupAdapter {
         return (this.results.get(`${params.schoolId}::${params.studentId}::${params.enrollmentId}`) ?? null);
     }
 }
+/**
+ * Fake adapter for Phase 15 dueBeforeTest payment gate eligibility (PENDING_INTEGRATION).
+ */
+export class FakePaymentGateEligibilityAdapter {
+    statuses = new Map();
+    setEligibility(schoolId, studentId, result) {
+        this.statuses.set(`${schoolId}::${studentId}`, result);
+    }
+    async checkDueBeforeTestEligibility(params) {
+        return (this.statuses.get(`${params.schoolId}::${params.studentId}`) ?? {
+            hasUnpaidDueBeforeTest: false,
+            unpaidAmount: '0.00',
+            currency: 'INR',
+        });
+    }
+}
 //# sourceMappingURL=fakes.js.map

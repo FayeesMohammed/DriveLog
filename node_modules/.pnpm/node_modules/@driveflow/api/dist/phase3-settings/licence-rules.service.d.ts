@@ -30,5 +30,6 @@ export declare class LicenceRulesService {
     markReferenced(schoolId: string, templateId: string, version: number): void;
     getLatestVersion(schoolId: string, templateId: string): LicenceRuleVersionDto | null;
     listVersions(schoolId: string, templateId: string): readonly LicenceRuleVersionDto[];
+    getVersionById(schoolId: string, versionId: string): LicenceRuleVersionDto | null;
 }
 //# sourceMappingURL=licence-rules.service.d.ts.map

@@ -1,0 +1,1 @@
+{"version":3,"file":"notifications-inbox.d.ts","sourceRoot":"","sources":["../src/notifications-inbox.ts"],"names":[],"mappings":"AAAA,MAAM,MAAM,aAAa,GACrB,4BAA4B,GAC5B,oBAAoB,GACpB,0BAA0B,GAC1B,4BAA4B,CAAC;AAEjC,eAAO,MAAM,gBAAgB,EAAE,SAAS;IAAE,EAAE,EAAE,aAAa,CAAC;IAAC,KAAK,EAAE,MAAM,CAAA;CAAE,EAK3E,CAAC"}

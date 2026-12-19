@@ -531,6 +531,28 @@ export class FleetService {
     return fine;
   }
 
+  getFineById(schoolId: string, fineId: string): VehicleFineDto | null {
+    const f = this.fines.get(fineId);
+    if (!f || f.schoolId !== schoolId) return null;
+    return f;
+  }
+
+  async updateFineResponsibility(
+    ctx: SchoolOperationContext,
+    fineId: string,
+    responsibilityStatus: FineResponsibilityStatus,
+  ): Promise<VehicleFineDto> {
+    assertSchoolContext(ctx);
+    await this.authz.authorize(ctx, 'CAN_MANAGE_FLEET');
+    const f = this.fines.get(fineId);
+    if (!f || f.schoolId !== ctx.schoolId) {
+      throw new TenantAuthorizationError('VehicleFine not found in school');
+    }
+    const updated: VehicleFineDto = { ...f, responsibilityStatus };
+    this.fines.set(fineId, updated);
+    return updated;
+  }
+
   getRepeatBreakdownRanking(schoolId: string): RepeatBreakdownSummaryDto[] {
     const out: RepeatBreakdownSummaryDto[] = [];
     for (const v of this.vehicles.values()) {

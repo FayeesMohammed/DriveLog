@@ -400,6 +400,23 @@ export class FleetService {
         });
         return fine;
     }
+    getFineById(schoolId, fineId) {
+        const f = this.fines.get(fineId);
+        if (!f || f.schoolId !== schoolId)
+            return null;
+        return f;
+    }
+    async updateFineResponsibility(ctx, fineId, responsibilityStatus) {
+        assertSchoolContext(ctx);
+        await this.authz.authorize(ctx, 'CAN_MANAGE_FLEET');
+        const f = this.fines.get(fineId);
+        if (!f || f.schoolId !== ctx.schoolId) {
+            throw new TenantAuthorizationError('VehicleFine not found in school');
+        }
+        const updated = { ...f, responsibilityStatus };
+        this.fines.set(fineId, updated);
+        return updated;
+    }
     getRepeatBreakdownRanking(schoolId) {
         const out = [];
         for (const v of this.vehicles.values()) {

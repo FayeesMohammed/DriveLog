@@ -6,6 +6,7 @@ import { IInvoiceRequestPort, IStudentProfilePort, ITrialBookingPort } from './p
 import { ISessionExecutionLookupPort } from './phase8-fleet.js';
 import { IPractisedVehicleHistoryPort } from './phase9-scheduling.js';
 import { IInternalAssessmentLookupPort, Phase14InternalAssessmentSummaryDto } from './phase11-progress.js';
+import { DueBeforeTestEligibilityResult, IPaymentGateEligibilityPort } from './phase14-tests.js';
 /**
  * Fake adapter for Phase 2 permission resolution (uses canonical Phase 2 keys).
  */
@@ -221,5 +222,17 @@ export declare class FakeInternalAssessmentLookupAdapter implements IInternalAss
         studentId: string;
         enrollmentId: string;
     }): Promise<Phase14InternalAssessmentSummaryDto | null>;
+}
+/**
+ * Fake adapter for Phase 15 dueBeforeTest payment gate eligibility (PENDING_INTEGRATION).
+ */
+export declare class FakePaymentGateEligibilityAdapter implements IPaymentGateEligibilityPort {
+    private readonly statuses;
+    setEligibility(schoolId: string, studentId: string, result: DueBeforeTestEligibilityResult): void;
+    checkDueBeforeTestEligibility(params: {
+        schoolId: string;
+        studentId: string;
+        enrollmentId: string | null;
+    }): Promise<DueBeforeTestEligibilityResult>;
 }
 //# sourceMappingURL=fakes.d.ts.map

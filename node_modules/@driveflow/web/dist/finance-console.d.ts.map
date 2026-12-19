@@ -1,0 +1,1 @@
+{"version":3,"file":"finance-console.d.ts","sourceRoot":"","sources":["../src/finance-console.ts"],"names":[],"mappings":"AAAA,MAAM,MAAM,aAAa,GACrB,wBAAwB,GACxB,uBAAuB,GACvB,sBAAsB,GACtB,2BAA2B,GAC3B,wBAAwB,GACxB,0BAA0B,GAC1B,2BAA2B,CAAC;AAEhC,eAAO,MAAM,gBAAgB,EAAE,SAAS;IAAE,EAAE,EAAE,aAAa,CAAC;IAAC,KAAK,EAAE,MAAM,CAAA;CAAE,EAQ3E,CAAC"}

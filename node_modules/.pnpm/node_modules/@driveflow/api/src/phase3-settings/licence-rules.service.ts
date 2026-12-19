@@ -159,4 +159,12 @@ export class LicenceRulesService {
   listVersions(schoolId: string, templateId: string): readonly LicenceRuleVersionDto[] {
     return (this.versions.get(templateId) ?? []).filter((v) => v.schoolId === schoolId);
   }
+
+  getVersionById(schoolId: string, versionId: string): LicenceRuleVersionDto | null {
+    for (const list of this.versions.values()) {
+      const hit = list.find((v) => v.schoolId === schoolId && v.id === versionId);
+      if (hit) return hit;
+    }
+    return null;
+  }
 }

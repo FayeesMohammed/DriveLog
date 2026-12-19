@@ -17,5 +17,6 @@ export declare class PayoutAgreementService {
     }): Promise<InstructorPayoutAgreementVersionDto>;
     approveAgreementVersion(ctx: SchoolOperationContext, agreementId: string, versionNumber: number, concernedInstructorUserId: string): Promise<InstructorPayoutAgreementVersionDto>;
     getActiveVersionForInstructor(schoolId: string, instructorId: string): InstructorPayoutAgreementVersionDto | null;
+    getVersionForInstructorOnDate(schoolId: string, instructorId: string, workDateIso: string): InstructorPayoutAgreementVersionDto | null;
 }
 //# sourceMappingURL=payout-agreement.service.d.ts.map

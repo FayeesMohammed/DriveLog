@@ -18,6 +18,10 @@ import {
   IInternalAssessmentLookupPort,
   Phase14InternalAssessmentSummaryDto,
 } from './phase11-progress.js';
+import {
+  DueBeforeTestEligibilityResult,
+  IPaymentGateEligibilityPort,
+} from './phase14-tests.js';
 import { BASELINE_SELF_SERVICE_PERMISSIONS } from './permission-registry.js';
 
 /**
@@ -362,6 +366,35 @@ export class FakeInternalAssessmentLookupAdapter implements IInternalAssessmentL
       this.results.get(
         `${params.schoolId}::${params.studentId}::${params.enrollmentId}`,
       ) ?? null
+    );
+  }
+}
+
+/**
+ * Fake adapter for Phase 15 dueBeforeTest payment gate eligibility (PENDING_INTEGRATION).
+ */
+export class FakePaymentGateEligibilityAdapter implements IPaymentGateEligibilityPort {
+  private readonly statuses = new Map<string, DueBeforeTestEligibilityResult>();
+
+  setEligibility(
+    schoolId: string,
+    studentId: string,
+    result: DueBeforeTestEligibilityResult,
+  ): void {
+    this.statuses.set(`${schoolId}::${studentId}`, result);
+  }
+
+  async checkDueBeforeTestEligibility(params: {
+    schoolId: string;
+    studentId: string;
+    enrollmentId: string | null;
+  }): Promise<DueBeforeTestEligibilityResult> {
+    return (
+      this.statuses.get(`${params.schoolId}::${params.studentId}`) ?? {
+        hasUnpaidDueBeforeTest: false,
+        unpaidAmount: '0.00',
+        currency: 'INR',
+      }
     );
   }
 }

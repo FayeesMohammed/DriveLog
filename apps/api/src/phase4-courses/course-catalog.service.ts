@@ -578,4 +578,10 @@ export class CourseCatalogService {
     if (!snap || snap.schoolId !== schoolId) return null;
     return snap;
   }
+
+  getProductById(schoolId: string, productId: string): CourseProductDto | null {
+    const prod = this.products.get(productId);
+    if (!prod || prod.schoolId !== schoolId) return null;
+    return prod;
+  }
 }

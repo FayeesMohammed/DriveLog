@@ -1,4 +1,4 @@
-import { BreakdownSeverity, IAuditLogService, IIdempotencyService, IOutboxService, ISessionExecutionLookupPort, RepeatBreakdownSummaryDto, SchoolOperationContext, SimulatorResourceDto, TransmissionType, VehicleDocStatus, VehicleDocumentDto, VehicleDto, VehicleFineDto, VehicleInspectionDto } from '@driveflow/contracts';
+import { BreakdownSeverity, FineResponsibilityStatus, IAuditLogService, IIdempotencyService, IOutboxService, ISessionExecutionLookupPort, RepeatBreakdownSummaryDto, SchoolOperationContext, SimulatorResourceDto, TransmissionType, VehicleDocStatus, VehicleDocumentDto, VehicleDto, VehicleFineDto, VehicleInspectionDto } from '@driveflow/contracts';
 import { AuthorizationService } from '../authorization/authorization.service.js';
 import { SchoolSettingsService } from '../phase3-settings/school-settings.service.js';
 import { PlatformStore } from '../platform/platform-admin.service.js';
@@ -100,6 +100,8 @@ export declare class FleetService {
         dueDate: string;
         evidenceFileRef?: string | null;
     }): Promise<VehicleFineDto>;
+    getFineById(schoolId: string, fineId: string): VehicleFineDto | null;
+    updateFineResponsibility(ctx: SchoolOperationContext, fineId: string, responsibilityStatus: FineResponsibilityStatus): Promise<VehicleFineDto>;
     getRepeatBreakdownRanking(schoolId: string): RepeatBreakdownSummaryDto[];
 }
 //# sourceMappingURL=fleet.service.d.ts.map

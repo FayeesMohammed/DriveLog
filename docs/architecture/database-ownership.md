@@ -100,6 +100,49 @@
 | `DrivingSkillAssessment` | School-owned | Phase 11 | Yes | No | Append-only skill assessments preserving `instructorId` |
 | `DrivingProgressFeedback` | School-owned | Phase 11 | Yes | No | Visibility-controlled feedback (`INTERNAL_STAFF`, `STUDENT`, `GUARDIAN`) |
 | `DrivingProgressHistory` | School-owned | Phase 11 | Yes | No | Longitudinal progress audit trail |
+| `TheoryCategory` | School-owned | Phase 12 | Yes | No | Syllabus categories |
+| `TheoryTopic` | School-owned | Phase 12 | Yes | No | Syllabus topics |
+| `TheoryModule` | School-owned | Phase 12 | Yes | No | Syllabus modules |
+| `TheoryLesson` | School-owned | Phase 12 | Yes | No | Syllabus lessons |
+| `TheoryContentVersion` | School-owned | Phase 12 | Yes | No | Versioned theory content |
+| `TheoryQuestion` | School-owned | Phase 12 | Yes | No | Question bank root |
+| `TheoryQuestionVersion` | School-owned | Phase 12 | Yes | No | Multilingual question bank versions |
+| `MockTest` | School-owned | Phase 12 | Yes | No | Mock test definitions |
+| `MockTestConfigurationVersion` | School-owned | Phase 12 | Yes | No | Mock test scoring & attempt rules |
+| `MockTestAttempt` | Branch-scoped | Phase 12 | Yes | Yes | Server-scored attempt snapshots |
+| `MockTestAttemptQuestion` | School-owned | Phase 12 | Yes | No | Per-question attempt answers |
+| `TheoryLearningProgress` | Branch-scoped | Phase 12 | Yes | Yes | Advisory theory readiness (`Theory-Ready` queue) |
+| `TheoryTopicProgress` | School-owned | Phase 12 | Yes | No | Per-topic accuracy |
+| `LicenceApplication` | Branch-scoped | Phase 13 | Yes | Yes | LL & DL applications referencing Phase 3 `LicenceRuleVersion` |
+| `LLValidityRecord` | Branch-scoped | Phase 13 | Yes | Yes | LL expiry & `dlEligibleFromDate` countdowns |
+| `LicenceApplicationDocument` | School-owned | Phase 13 | Yes | No | References Phase 6 `StudentDocument` |
+| `LicenceStatusHistory` | School-owned | Phase 13 | Yes | No | Append-only application status audit trail |
+| `LicenceReminderLog` | School-owned | Phase 13 | Yes | No | Idempotency log for expiry/wait-period reminders |
+| `InternalDrivingAssessment` | Branch-scoped | Phase 14 | Yes | Yes | Canonical internal assessment (`PASS | NEEDS_IMPROVEMENT | INCOMPLETE | INCONCLUSIVE`) |
+| `OfficialLicenceTest` | Branch-scoped | Phase 14 | Yes | Yes | Official LL & DL tests with `provenance` & `migrationBatchId` |
+| `ExtraLessonRecommendation` | Branch-scoped | Phase 14 | Yes | Yes | "Arrange Additional Lesson" loop |
+| `PostPassWorkflowLog` | School-owned | Phase 14 | Yes | No | Idempotent log for sole `postPassTrigger` emissions |
+| `TaxProfile` | School-owned | Phase 15 | Yes | No | GSTIN, PAN, stateCode, invoice/receipt/credit note prefixes |
+| `Invoice` | Branch-scoped | Phase 15 | Yes | Yes | Separates `subtotalSchoolFees`, `totalTaxAmount`, and `totalGovernmentFees` |
+| `InvoiceLineItem` | School-owned | Phase 15 | Yes | No | Preserves `isGovernmentFee`, `dueBeforeTest`, and `taxSnapshotJson` |
+| `InstalmentScheduleItem` | School-owned | Phase 15 | Yes | No | Calendar and milestone (`BEFORE_LL_TEST`, `BEFORE_DL_TEST`) instalments |
+| `Payment` | Branch-scoped | Phase 15 | Yes | Yes | Incoming payments with `provenance` & `migrationBatchId` |
+| `Receipt` | Branch-scoped | Phase 15 | Yes | Yes | Separate immutable receipt numbering sequence |
+| `PaymentAllocation` | School-owned | Phase 15 | Yes | No | Line-item and instalment payment allocations |
+| `CreditNote` | School-owned | Phase 15 | Yes | No | Tax & fee adjustment credit notes |
+| `GovernmentFeeRemittance` | Branch-scoped | Phase 15 | Yes | Yes | Pass-through RTO fee remittance tracking |
+| `PayeeReference` | School-owned | Phase 15 | Yes | No | Masked payee references for outgoing disbursements |
+| `Disbursement` | Branch-scoped | Phase 15 | Yes | Yes | Outgoing payments (`INSTRUCTOR_PAYOUT`, `STAFF_SALARY`, `VEHICLE_FINE`, `VEHICLE_EXPENSE`, `SUPPLIER_PAYMENT`, `REFUND`) |
+| `OpeningBalanceMigrationRecord` | Branch-scoped | Phase 15 | Yes | Yes | Phase 20 opening balance preview/import/rollback hook |
+| `PayableBatch` | Branch-scoped | Phase 16 | Yes | Optional | Payroll period & batch totals (`DRAFT` -> `CLOSED`) |
+| `PayrollEntry` | School-owned | Phase 16 | Yes | No | Per-payee payout summary & Phase 15 disbursement sync |
+| `PayrollLineItem` | School-owned | Phase 16 | Yes | No | Unique `sourceWorkRecordId` prevents double-paying lessons |
+| `PayrollDeductionProposal` | Branch-scoped | Phase 16 | Yes | Yes | Evidence + `responsibilityStatus=INSTRUCTOR` + human approval guardrail |
+| `NotificationTemplate` | School-owned (nullable for system) | Phase 17 | Yes | No | Versioned templates per `(eventKey, channel, locale)` |
+| `NotificationPreference` | School-owned | Phase 17 | Yes | No | User channel toggles & quiet hours (bypassed for `URGENT`) |
+| `Notification` | Branch-scoped | Phase 17 | Yes | Optional | In-app inbox source of truth (`readStatus`: `UNREAD | READ`) |
+| `NotificationDeliveryAttempt` | School-owned | Phase 17 | Yes | No | Separate per-channel `deliveryStatus` & masked address |
+| `ScheduledReminderJob` | School-owned | Phase 17 | Yes | No | Idempotent cron tracker for 24h day-before lesson reminders |
 
 ## Migratable Entities (F-30)
 
@@ -109,8 +152,8 @@ All migratable entities must include `provenance` (`NATIVE | IMPORTED`, default 
 | --- | --- | --- | --- |
 | `Booking` | Phase 9 | `IMPLEMENTED` | Includes `provenance` & `migrationBatchId` |
 | `Session` | Phase 10 | `PLANNED` | Will include `provenance` & `migrationBatchId` |
-| `OfficialTest` | Phase 14 | `PLANNED` | Will include `provenance` & `migrationBatchId` |
-| `Payment` | Phase 15 | `PLANNED` | Will include `provenance` & `migrationBatchId` |
+| `OfficialLicenceTest` | Phase 14 | `IMPLEMENTED` | Includes `provenance` & `migrationBatchId` |
+| `Payment` | Phase 15 | `IMPLEMENTED` | Includes `provenance` & `migrationBatchId` |
 | `EntitlementGrant` | Phase 9 | `IMPLEMENTED` | Includes `provenance` & `migrationBatchId` |
 | `EntitlementLedgerEntry` | Phase 9 | `IMPLEMENTED` | Includes `provenance` & `migrationBatchId` |
 
@@ -130,3 +173,9 @@ All migratable entities must include `provenance` (`NATIVE | IMPORTED`, default 
 | `0010_phase9_scheduling_and_entitlements` | Phase 9 | `ResourceReservation`, `Booking`, `EntitlementGrant`, `EntitlementLedgerEntry`, `EntitlementReservation`, `RecurringBookingSeries`, `BookingWaitlistEntry`, `BookingDisruption` | `btree_gist` time-range exclusion constraint (`ResourceReservation_no_overlap_excl`) + Phase 9 RLS policies | Prisma does not natively express `btree_gist` exclusion constraints or PostgreSQL RLS policies |
 | `0011_phase10_session_execution` | Phase 10 | `SessionExecution`, `GroupAttendanceRecord`, `SosIncident`, `CompletedWorkRecord` | Odometer order CHECK constraint (`endingOdometerKm >= startingOdometerKm`) + Phase 10 RLS policies | Prisma does not natively express CHECK constraints or PostgreSQL RLS policies |
 | `0012_phase11_driving_progress` | Phase 11 | `DrivingProgress`, `DrivingSkillCategory`, `DrivingSkillDefinition`, `DrivingSkillDefinitionVersion`, `DrivingSkillAssessment`, `DrivingProgressFeedback`, `DrivingProgressHistory` | PostgreSQL RLS policies for Phase 11 school-owned tables | Prisma does not natively express PostgreSQL RLS policies |
+| `0013_phase12_theory_learning` | Phase 12 | `TheoryCategory`, `TheoryTopic`, `TheoryModule`, `TheoryLesson`, `TheoryContentVersion`, `TheoryQuestion`, `TheoryQuestionVersion`, `MockTest`, `MockTestConfigurationVersion`, `MockTestAttempt`, `MockTestAttemptQuestion`, `TheoryLearningProgress`, `TheoryTopicProgress` | PostgreSQL RLS policies for Phase 12 school-owned tables | Prisma does not natively express PostgreSQL RLS policies |
+| `0014_phase13_licence_applications` | Phase 13 | `LicenceApplication`, `LLValidityRecord`, `LicenceApplicationDocument`, `LicenceStatusHistory`, `LicenceReminderLog` | PostgreSQL RLS policies for Phase 13 school-owned tables | Prisma does not natively express PostgreSQL RLS policies |
+| `0015_phase14_assessments_official_tests` | Phase 14 | `InternalDrivingAssessment`, `OfficialLicenceTest`, `ExtraLessonRecommendation`, `PostPassWorkflowLog` | PostgreSQL RLS policies for Phase 14 school-owned tables | Prisma does not natively express PostgreSQL RLS policies |
+| `0016_phase15_finance_gst_disbursements` | Phase 15 | `TaxProfile`, `Invoice`, `InvoiceLineItem`, `InstalmentScheduleItem`, `Payment`, `Receipt`, `PaymentAllocation`, `CreditNote`, `GovernmentFeeRemittance`, `PayeeReference`, `Disbursement`, `OpeningBalanceMigrationRecord` | PostgreSQL RLS policies for Phase 15 school-owned tables | Prisma does not natively express PostgreSQL RLS policies |
+| `0017_phase16_payroll_payouts` | Phase 16 | `PayableBatch`, `PayrollEntry`, `PayrollLineItem`, `PayrollDeductionProposal` | PostgreSQL RLS policies for Phase 16 school-owned tables | Prisma does not natively express PostgreSQL RLS policies |
+| `0018_phase17_notifications` | Phase 17 | `NotificationTemplate`, `NotificationPreference`, `Notification`, `NotificationDeliveryAttempt`, `ScheduledReminderJob` | PostgreSQL RLS policies for Phase 17 tables (`NotificationTemplate` allows system rows where `schoolId IS NULL`) | Prisma does not natively express PostgreSQL RLS policies |

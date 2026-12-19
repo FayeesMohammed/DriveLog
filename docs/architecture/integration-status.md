@@ -17,19 +17,23 @@
 | `ISessionExecutionLookupPort` | Phase 10 | Phase 8 (`FleetService.recordFine`) | `IMPLEMENTED` | `SessionExecutionService.findExecutionByVehicleAndTime` |
 | `IPractisedVehicleHistoryPort` | Phase 10 | Phase 9 (`SchedulingService`) | `IMPLEMENTED` | `SessionExecutionService.getMostPractisedVehiclesForStudent` |
 | `CompletedWorkRecord` & Live Session Execution | Phase 10 | Phases 8, 9, 16, 17, 18 | `IMPLEMENTED` | `SessionExecutionService` |
-| `IInternalAssessmentLookupPort` | Phase 14 | Phase 11 (`DrivingProgressService`) | `PENDING_INTEGRATION` | `FakeInternalAssessmentLookupAdapter` in `@driveflow/contracts` |
+| `IInternalAssessmentLookupPort` | Phase 14 | Phase 11 (`DrivingProgressService`) | `IMPLEMENTED` | `Phase14TestService.getLatestInternalAssessment` |
+| `IPaymentGateEligibilityPort` | Phase 15 | Phase 14 (`Phase14TestService`) | `IMPLEMENTED` | `Phase15FinanceService.checkDueBeforeTestEligibility` |
+| Theory Learning, Mock Tests & Theory-Ready Queue | Phase 12 | Phases 9, 10, 13, 18 | `IMPLEMENTED` | `TheoryService` |
+| Licence Applications, LL Validity, 30-Day Wait & RTO Pipelines | Phase 13 | Phases 6, 14, 17, 18 | `IMPLEMENTED` | `LicenceApplicationService` |
+| Payroll Calculation, Deduction Guardrails & Disbursement Handoff | Phase 16 | Phases 15, 17, 18 | `IMPLEMENTED` | `Phase16PayrollService` (Non-instructor staff salary agreements documented as manual input pending HR phase) |
 | `ITrialBookingPort` | Phase 9 | Phase 5 (`EnquiryService`) | `IMPLEMENTED` | Unified `Booking` (`TRIAL_LESSON`) in Phase 9 |
 | Unified Scheduling & Entitlement Ledger | Phase 9 | Phases 5, 10, 14, 17, 20 | `IMPLEMENTED` | `SchedulingService` + `EntitlementLedgerService` |
 | `IGuardianLinkLookupPort` | Phase 6 | Phase 2 (`AuthorizationService`) | `IMPLEMENTED` | `StudentProfileService.getLinkedStudents` |
 | `IStudentProfilePort` (from Admission) | Phase 6 | Phase 5 (`AdmissionService`) | `IMPLEMENTED` | `StudentProfileService.findOrCreateStudentFromAdmission` |
 | Student `ISearchProvider` | Phase 6 | Phase 2 (`FederatedSearchService`) | `IMPLEMENTED` | `StudentSearchProvider` |
 | Student & Instructor `ISearchProvider` registrations | Phases 6, 7 | Phase 2 (`FederatedSearchService`) | `PENDING_INTEGRATION` | User provider implemented in Phase 2 |
-| `IOtpDeliveryPort` & `IInvitationDeliveryPort` | Phase 17 | Phase 2 (`OtpService`, `ProvisioningService`) | `PENDING_INTEGRATION` | `FakeOtpDeliveryAdapter`, `FakeInvitationDeliveryAdapter` |
+| `IOtpDeliveryPort` & `IInvitationDeliveryPort` | Phase 17 | Phase 2 (`OtpService`, `ProvisioningService`) | `IMPLEMENTED` | `Phase17NotificationService` (SMS/Email adapters) |
 | `student.created`, `guardian.linked`, `enrollment.created` handlers | Phases 4, 6 | Phase 2 (`ProvisioningService`) | `PENDING_INTEGRATION` | Contract-tested with fixture events |
-| Notification delivery (`INotificationDeliveryPort`) | Phase 17 | Phase 1 (`SchedulerService`), all domain phases | `PENDING_INTEGRATION` | `FakeNotificationDeliveryAdapter` in `@driveflow/contracts` |
+| Notification delivery (`INotificationDeliveryPort`) | Phase 17 | Phase 1 (`SchedulerService`), all domain phases | `IMPLEMENTED` | `Phase17NotificationService` (In-app, Email, SMS, WhatsApp) |
 | Later domain-event producers | Phases 4–17 | Outbox / Phase 17 | `PENDING_INTEGRATION` | Schemas registered in `event-registry.md` |
 | School Settings, Schedule, Outcome Matrix & Licence Rules | Phase 3 | Phases 4–17 | `IMPLEMENTED` | Consumed via `SchoolSettingsService`, `OperatingScheduleService`, `SessionOutcomeMatrixService`, `LicenceRulesService` |
 | Course Catalog, Fee Components, Pathways & Pricing Snapshots | Phase 4 | Phases 5, 9, 13, 14, 15, 17 | `IMPLEMENTED` | Consumed via `CourseCatalogService.createPricingSnapshot` |
 | `IStudentProfilePort` (from Admission) | Phase 6 | Phase 5 (`AdmissionService`) | `PENDING_INTEGRATION` | `FakeStudentProfileAdapter` in `@driveflow/contracts` |
 | `ITrialBookingPort` | Phase 9 | Phase 5 (`EnquiryService`) | `PENDING_INTEGRATION` | `FakeTrialBookingAdapter` in `@driveflow/contracts` |
-| `IInvoiceRequestPort` | Phase 15 | Phase 5 (`AdmissionService`) | `PENDING_INTEGRATION` | `FakeInvoiceRequestAdapter` in `@driveflow/contracts` |
+| `IInvoiceRequestPort` | Phase 15 | Phase 5 (`AdmissionService`) | `IMPLEMENTED` | `Phase15FinanceService.requestInvoiceForSnapshot` |

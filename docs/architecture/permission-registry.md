@@ -155,6 +155,7 @@ Legend: `†` Sensitive, `‡` Requires Separation of Duties, `★` Not assignab
 | `CAN_MANAGE_DRIVING_TESTS` | Licence & Tests | Phase 14 | STAFF | SCHOOL, BRANCH | MEDIUM | — |
 | `CAN_RECORD_OFFICIAL_TEST_RESULTS` | Licence & Tests | Phase 14 | STAFF | SCHOOL, BRANCH | HIGH | † |
 | `CAN_OVERRIDE_TEST_PAYMENT_GATE` | Licence & Tests | Phase 14 | STAFF | SCHOOL, BRANCH | CRITICAL | † |
+| `CAN_OVERRIDE_LICENCE_WAIT_PERIOD` | Licence & Tests | Phase 13 | STAFF | SCHOOL | CRITICAL | † |
 | `CAN_VIEW_STUDENT_BALANCES` | Financial | Phase 10 | STAFF | SCHOOL, BRANCH | LOW | — |
 | `CAN_VIEW_FINANCIAL_RECORDS` | Financial | Phase 10 | STAFF | SCHOOL, BRANCH | HIGH | † |
 | `CAN_MANAGE_INVOICES` | Financial | Phase 10 | STAFF | SCHOOL, BRANCH | MEDIUM | — |

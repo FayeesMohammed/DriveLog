@@ -74,5 +74,6 @@ export declare class CourseCatalogService {
         asOfDate?: string;
     }): Promise<PricingSnapshotDto>;
     getSnapshot(schoolId: string, snapshotId: string): PricingSnapshotDto | null;
+    getProductById(schoolId: string, productId: string): CourseProductDto | null;
 }
 //# sourceMappingURL=course-catalog.service.d.ts.map

@@ -14,6 +14,12 @@ export * from './phase8-fleet.js';
 export * from './phase9-scheduling.js';
 export * from './phase10-sessions.js';
 export * from './phase11-progress.js';
+export * from './phase12-theory.js';
+export * from './phase13-licence.js';
+export * from './phase14-tests.js';
+export * from './phase15-finance.js';
+export * from './phase16-payroll.js';
+export * from './phase17-notifications.js';
 export * from './fakes.js';
 export * from './fixtures.js';
 //# sourceMappingURL=index.d.ts.map

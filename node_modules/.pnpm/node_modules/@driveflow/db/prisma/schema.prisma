@@ -2189,6 +2189,360 @@ model DrivingProgressHistory {
   @@index([schoolId, progressId])
 }
 
+// ============================================================================
+// PHASE 12: THEORY LEARNING, QUESTION BANKS, MOCK TESTS & THEORY READINESS
+// ============================================================================
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  IMAGE_BASED
+  SCENARIO_BASED
+}
+
+enum QuestionDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum MockTestAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  EXPIRED
+}
+
+enum TheoryReadinessStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  REVISION_REQUIRED
+  REVIEW_RECOMMENDED
+  READY_FOR_REVIEW
+}
+
+model TheoryCategory {
+  id        String        @id @default(cuid())
+  schoolId  String
+  name      String
+  createdAt DateTime      @default(now())
+  topics    TheoryTopic[]
+
+  @@unique([schoolId, name])
+}
+
+model TheoryTopic {
+  id         String         @id @default(cuid())
+  schoolId   String
+  categoryId String
+  name       String
+  createdAt  DateTime       @default(now())
+
+  category TheoryCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  modules  TheoryModule[]
+
+  @@index([schoolId, categoryId])
+}
+
+model TheoryModule {
+  id               String                 @id @default(cuid())
+  schoolId         String
+  topicId          String
+  title            String
+  licenceCategory  String
+  jurisdictionCode String
+  createdAt        DateTime               @default(now())
+
+  topic    TheoryTopic            @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  lessons  TheoryLesson[]
+  versions TheoryContentVersion[]
+
+  @@index([schoolId, licenceCategory])
+}
+
+model TheoryLesson {
+  id        String   @id @default(cuid())
+  schoolId  String
+  moduleId  String
+  title     String
+  mediaRef  String?
+  createdAt DateTime @default(now())
+
+  module TheoryModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+}
+
+model TheoryContentVersion {
+  id             String       @id @default(cuid())
+  schoolId       String
+  moduleId       String
+  versionNumber  Int
+  publishedAtUtc DateTime     @default(now())
+
+  module TheoryModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([moduleId, versionNumber])
+  @@index([schoolId, moduleId])
+}
+
+model TheoryQuestion {
+  id       String                  @id @default(cuid())
+  schoolId String
+  topicId  String
+  versions TheoryQuestionVersion[]
+
+  @@index([schoolId, topicId])
+}
+
+model TheoryQuestionVersion {
+  id                String             @id @default(cuid())
+  questionId        String
+  schoolId          String
+  topicId           String
+  language          String
+  questionType      QuestionType
+  difficulty        QuestionDifficulty
+  licenceCategory   String
+  prompt            String
+  optionsJson       Json
+  correctOptionKeys String[]
+  explanation       String
+  versionNumber     Int
+
+  question TheoryQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, versionNumber])
+  @@index([schoolId, topicId, language])
+}
+
+model MockTest {
+  id        String                         @id @default(cuid())
+  schoolId  String
+  title     String
+  createdAt DateTime                       @default(now())
+  configs   MockTestConfigurationVersion[]
+
+  @@index([schoolId])
+}
+
+model MockTestConfigurationVersion {
+  id                String   @id @default(cuid())
+  mockTestId        String
+  schoolId          String
+  versionNumber     Int
+  durationMinutes   Int
+  passingScorePct   Int
+  maxAttempts       Int?
+  questionCount     Int
+  createdAt         DateTime @default(now())
+
+  mockTest MockTest @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
+
+  @@unique([mockTestId, versionNumber])
+  @@index([schoolId, mockTestId])
+}
+
+model MockTestAttempt {
+  id              String                @id @default(cuid())
+  schoolId        String
+  branchId        String
+  mockTestId      String
+  configVersionId String
+  studentId       String
+  status          MockTestAttemptStatus @default(IN_PROGRESS)
+  scorePercent    Int?
+  passed          Boolean?
+  startedAtUtc    DateTime              @default(now())
+  submittedAtUtc  DateTime?
+
+  questions MockTestAttemptQuestion[]
+
+  @@index([schoolId, studentId, status])
+}
+
+model MockTestAttemptQuestion {
+  id                 String   @id @default(cuid())
+  schoolId           String
+  attemptId          String
+  questionVersionId  String
+  selectedOptionKeys String[]
+  isCorrect          Boolean?
+
+  attempt MockTestAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionVersionId])
+}
+
+model TheoryLearningProgress {
+  id                     String                @id @default(cuid())
+  schoolId               String
+  branchId               String
+  studentId              String                @unique
+  completedModuleIds     String[]
+  latestMockScorePercent Int?
+  passingMockAttempts    Int                   @default(0)
+  readinessStatus        TheoryReadinessStatus @default(NOT_STARTED)
+  updatedAt              DateTime              @updatedAt
+
+  @@index([schoolId, branchId, readinessStatus])
+}
+
+model TheoryTopicProgress {
+  id            String   @id @default(cuid())
+  schoolId      String
+  studentId     String
+  topicId       String
+  accuracyPct   Int      @default(0)
+  updatedAt     DateTime @updatedAt
+
+  @@unique([schoolId, studentId, topicId])
+}
+
+// ============================================================================
+// PHASE 13: LICENCE APPLICATIONS, LL VALIDITY, 30-DAY WAIT & RTO TRACKING
+// Consumes Phase 3 LicenceRuleVersion; never duplicates LicenceRuleTemplate.
+// ============================================================================
+
+enum LicenceApplicationType {
+  LEARNER_LICENCE
+  DRIVING_LICENCE
+}
+
+enum LicenceApplicationStatus {
+  DRAFT
+  WAITING_LL_PERIOD
+  DOCS_COLLECTED
+  DOCS_VERIFIED
+  READY_TO_SUBMIT
+  SUBMITTED_TO_RTO
+  CORRECTION_REQUIRED
+  TEST_READY
+  TEST_SCHEDULED
+  TEST_PASSED
+  LL_ISSUED
+  DL_ISSUED
+  EXPIRED
+  WITHDRAWN
+  REJECTED
+}
+
+enum LLValidityStatus {
+  NOT_YET_VALID
+  ACTIVE
+  EXPIRING_SOON
+  EXPIRING_TODAY
+  EXPIRED
+  DATE_REQUIRES_VERIFICATION
+}
+
+enum DlWaitStatus {
+  WAITING
+  ELIGIBLE_SOON
+  ELIGIBLE
+  EXPIRED_BEFORE_DL
+  DATE_REQUIRES_VERIFICATION
+}
+
+model LicenceApplication {
+  id                      String                   @id @default(cuid())
+  schoolId                String
+  branchId                String
+  studentId               String
+  enrollmentId            String?
+  applicationType         LicenceApplicationType
+  vehicleCategory         String
+  licenceRuleVersionId    String
+  source                  String                   @default("INTERNAL_WORKFLOW")
+  status                  LicenceApplicationStatus @default(DRAFT)
+  prerequisiteLlRecordId  String?
+  rtoOfficeName           String?
+  rtoApplicationRef       String?
+  rtoSubmissionDate       String?
+  rtoAppointmentRef       String?
+  rtoAppointmentDate      String?
+  governmentFeePaymentRef String?
+  assignedStaffId         String?
+  notes                   String?
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+
+  documents LicenceApplicationDocument[]
+  history   LicenceStatusHistory[]
+
+  @@index([schoolId, branchId, applicationType, status])
+  @@index([schoolId, studentId])
+}
+
+model LLValidityRecord {
+  id                   String           @id @default(cuid())
+  schoolId             String
+  branchId             String
+  studentId            String
+  licenceApplicationId String?
+  vehicleCategories    String[]
+  llNumber             String?
+  llDocumentId         String?
+  issueDate            String?
+  validFrom            String?
+  validUntil           String?
+  licenceRuleVersionId String
+  isDateDerived        Boolean          @default(true)
+  validityStatus       LLValidityStatus @default(DATE_REQUIRES_VERIFICATION)
+  dlEligibleFromDate   String?
+  dlWaitStatus         DlWaitStatus     @default(DATE_REQUIRES_VERIFICATION)
+  recordSource         String           @default("ISSUED_VIA_APP")
+  verifiedById         String?
+  verifiedAt           DateTime?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  @@index([schoolId, studentId])
+  @@index([schoolId, validityStatus])
+}
+
+model LicenceApplicationDocument {
+  id                   String  @id @default(cuid())
+  schoolId             String
+  licenceApplicationId String
+  requiredDocumentCode String
+  studentDocumentId    String?
+  requirementStatus    String  @default("MISSING")
+  waiverReason         String?
+
+  application LicenceApplication @relation(fields: [licenceApplicationId], references: [id], onDelete: Cascade)
+
+  @@unique([licenceApplicationId, requiredDocumentCode])
+  @@index([schoolId, licenceApplicationId])
+}
+
+model LicenceStatusHistory {
+  id                   String                    @id @default(cuid())
+  schoolId             String
+  licenceApplicationId String
+  fromStatus           LicenceApplicationStatus?
+  toStatus             LicenceApplicationStatus
+  changedById          String
+  reason               String?
+  metadataJson         Json?
+  createdAt            DateTime                  @default(now())
+
+  application LicenceApplication @relation(fields: [licenceApplicationId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, licenceApplicationId])
+}
+
+model LicenceReminderLog {
+  id                 String   @id @default(cuid())
+  schoolId           String
+  llValidityRecordId String
+  reminderType       String
+  leadDays           Int
+  targetDate         String
+  dispatchedAt       DateTime @default(now())
+
+  @@unique([llValidityRecordId, reminderType, leadDays, targetDate])
+  @@index([schoolId, dispatchedAt])
+}
+
 model VehicleBreakdown {
   id         String            @id @default(cuid())
   schoolId   String
@@ -2261,4 +2615,826 @@ model VehicleExpenseReference {
   vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@index([schoolId, vehicleId])
+}
+
+// ============================================================
+// Phase 14: Internal Assessments, Official LL/DL Tests, Payment Gate, Extra Lessons & Post-Pass
+// ============================================================
+
+enum InternalAssessmentOutcome {
+  PASS
+  NEEDS_IMPROVEMENT
+  INCOMPLETE
+  INCONCLUSIVE
+}
+
+enum OfficialTestType {
+  LL_ONLINE_THEORY
+  DL_PRACTICAL
+}
+
+enum DueBeforeTestGateStatus {
+  NOT_APPLICABLE
+  CLEAR
+  WARNED_PROCEEDED
+  BLOCKED
+  ADMIN_OVERRIDDEN
+}
+
+enum OfficialTestResult {
+  PENDING
+  PASS
+  FAIL
+  ABSENT
+  CANCELLED
+  POSTPONED
+  DISQUALIFIED
+}
+
+enum ExtraLessonSourceType {
+  INTERNAL_ASSESSMENT
+  OFFICIAL_DL_FAIL
+  OFFICIAL_LL_FAIL
+  INSTRUCTOR_MANUAL
+}
+
+enum ExtraLessonStatus {
+  SUGGESTED
+  ACCEPTED_PENDING_PAYMENT
+  BOOKED
+  COMPLETED
+  DECLINED
+  CANCELLED
+}
+
+enum PostPassTrigger {
+  DISABLED
+  ON_INTERNAL_ASSESSMENT_PASS
+  ON_OFFICIAL_LL_PASS
+  ON_OFFICIAL_DL_PASS
+}
+
+model InternalDrivingAssessment {
+  id                      String                    @id @default(cuid())
+  schoolId                String
+  branchId                String
+  studentId               String
+  enrollmentId            String?
+  instructorId            String
+  vehicleCategory         String
+  transmissionType        TransmissionType          @default(ANY)
+  vehicleId               String?
+  linkedSessionId         String?
+  assessedAtUtc           DateTime                  @default(now())
+  skillRubricSnapshotJson Json
+  outcome                 InternalAssessmentOutcome
+  readinessNotes          String?
+  recommendedExtraLessons Int                       @default(0)
+  recommendedFocusAreas   String[]
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+
+  @@index([schoolId, studentId, assessedAtUtc])
+  @@index([schoolId, branchId])
+}
+
+model OfficialLicenceTest {
+  id                          String                  @id @default(cuid())
+  schoolId                    String
+  branchId                    String
+  studentId                   String
+  enrollmentId                String?
+  licenceApplicationId        String
+  prerequisiteLlRecordId      String?
+  testType                    OfficialTestType
+  vehicleCategory             String
+  attemptNumber               Int
+  rtoOfficeName               String?
+  rtoAppointmentRef           String?
+  scheduledAtUtc              DateTime
+  conductedAtUtc              DateTime?
+  testVehicleReservationId    String?
+  preferredSameVehicleId      String?
+  dueBeforeTestGateStatus     DueBeforeTestGateStatus @default(NOT_APPLICABLE)
+  dueBeforeTestOverrideReason String?
+  officialResult              OfficialTestResult      @default(PENDING)
+  nextEligibleRetestDate      String?
+  resultRecordedById          String?
+  resultRecordedAtUtc         DateTime?
+  evidenceDocumentId          String?
+  remarks                     String?
+  provenance                  Provenance              @default(NATIVE)
+  migrationBatchId            String?
+  createdAt                   DateTime                @default(now())
+  updatedAt                   DateTime                @updatedAt
+
+  @@index([schoolId, studentId, testType, vehicleCategory])
+  @@index([schoolId, branchId, scheduledAtUtc])
+}
+
+model ExtraLessonRecommendation {
+  id                     String                @id @default(cuid())
+  schoolId               String
+  branchId               String
+  studentId              String
+  enrollmentId           String?
+  sourceType             ExtraLessonSourceType
+  sourceRecordId         String
+  recommendedLessonCount Int
+  vehicleCategory        String
+  transmissionType       TransmissionType      @default(ANY)
+  focusNotes             String?
+  pricingProductId       String?
+  status                 ExtraLessonStatus     @default(SUGGESTED)
+  linkedPurchaseId       String?
+  linkedBookingIds       String[]
+  recommendedById        String
+  resolvedById           String?
+  resolvedAtUtc          DateTime?
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+
+  @@index([schoolId, studentId, status])
+  @@index([schoolId, branchId])
+}
+
+model PostPassWorkflowLog {
+  id                           String          @id @default(cuid())
+  schoolId                     String
+  studentId                    String
+  enrollmentId                 String?
+  triggerType                  PostPassTrigger
+  sourceRecordType             String
+  sourceRecordId               String
+  reviewRequestUrlSnapshot     String?
+  offerNextCourseOnPassSnapshot Boolean        @default(false)
+  nextCoursePathwayIds         String[]
+  emittedAtUtc                 DateTime        @default(now())
+
+  @@unique([studentId, triggerType, sourceRecordId])
+  @@index([schoolId, studentId])
+}
+
+// ============================================================
+// Phase 15: Invoicing, GST Tax Engine, Govt Fee Remittance, Receipts & Outgoing Disbursements
+// ============================================================
+
+enum TaxRegime {
+  GST_IN
+  STANDARD_TAX
+  TAX_EXEMPT
+}
+
+enum InvoiceSourceType {
+  ENROLLMENT
+  STANDALONE_PURCHASE
+  TRIAL_LESSON
+  EXTRA_LESSON
+  LICENCE_SERVICE
+  GOVERNMENT_FEE_ONLY
+  MIGRATION_OPENING_BALANCE
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum RevenueCategory {
+  COURSE_FEE
+  EXTRA_LESSON
+  LICENCE_SERVICE
+  REFRESHER_LESSON
+  TRIAL_LESSON
+  ADD_ON
+  GOVT_FEE
+}
+
+enum InstalmentDueType {
+  CALENDAR_DATE
+  MILESTONE
+  CALENDAR_OR_MILESTONE_EARLIEST
+}
+
+enum InstalmentMilestone {
+  ON_ENROLLMENT
+  BEFORE_LL_TEST
+  BEFORE_DL_TEST
+  BEFORE_COURSE_COMPLETION
+  CUSTOM
+}
+
+enum InstalmentStatus {
+  PENDING
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  WAIVED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  CARD
+  BANK_TRANSFER
+  ONLINE_GATEWAY
+  CHEQUE
+  ADJUSTMENT
+}
+
+enum PaymentStatus {
+  RECORDED
+  CONFIRMED
+  FAILED
+  REVERSED
+}
+
+enum GovtFeeRemittanceStatus {
+  COLLECTED_PENDING_REMITTANCE
+  REMITTED
+  REFUNDED
+  ADJUSTED
+}
+
+enum PayeeType {
+  INSTRUCTOR
+  STAFF
+  RTO_AUTHORITY
+  SUPPLIER
+  STUDENT_REFUND
+  OTHER
+}
+
+enum DisbursementType {
+  INSTRUCTOR_PAYOUT
+  STAFF_SALARY
+  VEHICLE_FINE
+  VEHICLE_EXPENSE
+  SUPPLIER_PAYMENT
+  REFUND
+}
+
+enum DisbursementSourceModule {
+  PHASE_16_PAYROLL
+  PHASE_8_VEHICLE_FINE
+  PHASE_8_VEHICLE_EXPENSE
+  PHASE_15_REFUND
+  MANUAL_SUPPLIER
+}
+
+enum DisbursementStatus {
+  DRAFT
+  PENDING_EXECUTION
+  PROCESSING
+  SETTLED
+  FAILED
+  REVERSED
+  CANCELLED
+}
+
+enum OpeningBalanceStatus {
+  PREVIEW
+  IMPORTED
+  REVERSED
+}
+
+model TaxProfile {
+  id                   String    @id @default(cuid())
+  schoolId             String
+  branchId             String?
+  taxRegime            TaxRegime @default(GST_IN)
+  legalName            String
+  gstin                String?
+  pan                  String?
+  stateCode            String
+  invoicePrefix        String    @default("INV")
+  receiptPrefix        String    @default("RCP")
+  creditNotePrefix     String    @default("CN")
+  fiscalYearStartMonth Int       @default(4)
+  updatedAtUtc         DateTime  @updatedAt
+
+  @@unique([schoolId, branchId])
+}
+
+model Invoice {
+  id                    String            @id @default(cuid())
+  schoolId              String
+  branchId              String
+  invoiceNumber         String
+  studentId             String
+  payerGuardianId       String?
+  sourceType            InvoiceSourceType
+  sourceId              String
+  currency              String
+  subtotalSchoolFees    Decimal           @db.Decimal(12, 2)
+  totalTaxAmount        Decimal           @db.Decimal(12, 2)
+  totalGovernmentFees   Decimal           @db.Decimal(12, 2)
+  grandTotal            Decimal           @db.Decimal(12, 2)
+  amountPaid            Decimal           @default(0) @db.Decimal(12, 2)
+  amountCredited        Decimal           @default(0) @db.Decimal(12, 2)
+  balanceDue            Decimal           @db.Decimal(12, 2)
+  status                InvoiceStatus     @default(DRAFT)
+  createdAtUtc          DateTime          @default(now())
+  updatedAtUtc          DateTime          @updatedAt
+
+  lineItems   InvoiceLineItem[]
+  instalments InstalmentScheduleItem[]
+  creditNotes CreditNote[]
+
+  @@unique([schoolId, invoiceNumber])
+  @@index([schoolId, studentId, status])
+}
+
+model InvoiceLineItem {
+  id                 String          @id @default(cuid())
+  schoolId           String
+  invoiceId          String
+  description        String
+  revenueCategory    RevenueCategory
+  isGovernmentFee    Boolean         @default(false)
+  dueBeforeTest      Boolean         @default(false)
+  quantity           Int             @default(1)
+  unitPrice          Decimal         @db.Decimal(12, 2)
+  discountAmount     Decimal         @default(0) @db.Decimal(12, 2)
+  taxSnapshotJson    Json
+  lineTotal          Decimal         @db.Decimal(12, 2)
+  amountAllocated    Decimal         @default(0) @db.Decimal(12, 2)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, invoiceId])
+}
+
+model InstalmentScheduleItem {
+  id              String               @id @default(cuid())
+  schoolId        String
+  invoiceId       String
+  sequenceNumber  Int
+  label           String
+  amountDue       Decimal              @db.Decimal(12, 2)
+  amountAllocated Decimal              @default(0) @db.Decimal(12, 2)
+  status          InstalmentStatus     @default(PENDING)
+  dueType         InstalmentDueType
+  dueDate         String?
+  dueMilestone    InstalmentMilestone?
+  isDueBeforeTest Boolean              @default(false)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, invoiceId])
+}
+
+model Payment {
+  id                     String        @id @default(cuid())
+  schoolId               String
+  branchId               String
+  studentId              String
+  payerGuardianId        String?
+  amount                 Decimal       @db.Decimal(12, 2)
+  currency               String
+  method                 PaymentMethod
+  externalTransactionRef String?
+  receivedAtUtc          DateTime      @default(now())
+  status                 PaymentStatus @default(RECORDED)
+  reconciledAtUtc        DateTime?
+  recordedById           String
+  provenance             Provenance    @default(NATIVE)
+  migrationBatchId       String?
+
+  receipts    Receipt[]
+  allocations PaymentAllocation[]
+
+  @@index([schoolId, studentId, receivedAtUtc])
+}
+
+model Receipt {
+  id            String    @id @default(cuid())
+  schoolId      String
+  branchId      String
+  receiptNumber String
+  paymentId     String
+  issuedAtUtc   DateTime  @default(now())
+  pdfStorageKey String
+  voidedAtUtc   DateTime?
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, receiptNumber])
+  @@index([schoolId, paymentId])
+}
+
+model PaymentAllocation {
+  id                       String  @id @default(cuid())
+  schoolId                 String
+  paymentId                String
+  invoiceId                String
+  invoiceLineItemId        String?
+  instalmentScheduleItemId String?
+  amount                   Decimal @db.Decimal(12, 2)
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, invoiceId])
+}
+
+model CreditNote {
+  id                  String   @id @default(cuid())
+  schoolId            String
+  creditNoteNumber    String
+  invoiceId           String
+  reason              String
+  schoolFeeAdjustment Decimal  @db.Decimal(12, 2)
+  govtFeeAdjustment   Decimal  @db.Decimal(12, 2)
+  totalCredit         Decimal  @db.Decimal(12, 2)
+  approvedById        String
+  issuedAtUtc         DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, creditNoteNumber])
+}
+
+model GovernmentFeeRemittance {
+  id                   String                  @id @default(cuid())
+  schoolId             String
+  branchId             String
+  invoiceLineItemId    String
+  studentId            String
+  licenceApplicationId String?
+  feeLabel             String
+  amountCollected      Decimal                 @db.Decimal(12, 2)
+  amountRemitted       Decimal                 @default(0) @db.Decimal(12, 2)
+  rtoReceiptRef        String?
+  remittedAtUtc        DateTime?
+  status               GovtFeeRemittanceStatus @default(COLLECTED_PENDING_REMITTANCE)
+
+  @@index([schoolId, studentId, status])
+}
+
+model PayeeReference {
+  id                   String    @id @default(cuid())
+  schoolId             String
+  payeeType            PayeeType
+  externalEntityId     String
+  displayName          String
+  maskedAccountSummary String
+
+  @@unique([schoolId, payeeType, externalEntityId])
+}
+
+model Disbursement {
+  id                 String                   @id @default(cuid())
+  schoolId           String
+  branchId           String
+  disbursementNumber String
+  disbursementType   DisbursementType
+  payeeReferenceId   String
+  sourceModule       DisbursementSourceModule
+  sourceBatchId      String?
+  sourceRecordId     String?
+  vehicleId          String?
+  amount             Decimal                  @db.Decimal(12, 2)
+  currency           String
+  paymentMethod      PaymentMethod
+  bankReference      String?
+  initiatedAtUtc     DateTime?
+  settledAtUtc       DateTime?
+  failedAtUtc        DateTime?
+  failureReason      String?
+  reversedAtUtc      DateTime?
+  status             DisbursementStatus       @default(DRAFT)
+  approvedById       String?
+  executedById       String?
+  createdAtUtc       DateTime                 @default(now())
+  updatedAtUtc       DateTime                 @updatedAt
+
+  @@unique([schoolId, disbursementNumber])
+  @@index([schoolId, disbursementType, status])
+}
+
+model OpeningBalanceMigrationRecord {
+  id                         String               @id @default(cuid())
+  schoolId                   String
+  branchId                   String
+  migrationBatchId           String
+  studentId                  String
+  legacyRef                  String
+  openingReceivableAmount    Decimal              @db.Decimal(12, 2)
+  openingGovtFeePendingAmount Decimal             @db.Decimal(12, 2)
+  openingAdvanceCreditAmount Decimal              @db.Decimal(12, 2)
+  asOfDate                   String
+  generatedInvoiceId         String?
+  status                     OpeningBalanceStatus @default(PREVIEW)
+
+  @@unique([schoolId, legacyRef])
+  @@index([schoolId, migrationBatchId])
+}
+
+// ============================================================
+// Phase 16: Instructor Payouts, Payroll Runs, Adjustments & Fine-Deduction Guardrails
+// ============================================================
+
+enum PayrollBatchType {
+  INSTRUCTOR_PAYOUT
+  STAFF_SALARY
+  MIXED
+}
+
+enum PayrollBatchStatus {
+  DRAFT
+  CALCULATED
+  UNDER_REVIEW
+  APPROVED
+  SENT_TO_DISBURSEMENT
+  PARTIALLY_SETTLED
+  SETTLED
+  FAILED_ACTION_REQUIRED
+  CLOSED
+}
+
+enum PayrollPayeeType {
+  INSTRUCTOR
+  STAFF
+}
+
+enum PayrollEntryDisbursementStatus {
+  NOT_SENT
+  PENDING_EXECUTION
+  PROCESSING
+  SETTLED
+  FAILED
+  REVERSED
+}
+
+enum PayrollLineType {
+  WORK_UNIT
+  FIXED_SALARY_BASE
+  BONUS_OR_ALLOWANCE
+  RETRO_ADJUSTMENT
+  APPROVED_DEDUCTION
+}
+
+enum DeductionProposalSourceType {
+  VEHICLE_FINE
+  VEHICLE_EXPENSE
+  ADVANCE_RECOVERY
+  OTHER
+}
+
+enum DeductionProposalStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  APPLIED
+  REVERSED
+}
+
+model PayableBatch {
+  id              String             @id @default(cuid())
+  schoolId        String
+  branchId        String?
+  batchNumber     String
+  batchType       PayrollBatchType
+  periodStart     String
+  periodEnd       String
+  payDate         String
+  currency        String
+  status          PayrollBatchStatus @default(DRAFT)
+  grossTotal      Decimal            @default(0) @db.Decimal(12, 2)
+  totalAdditions  Decimal            @default(0) @db.Decimal(12, 2)
+  totalDeductions Decimal            @default(0) @db.Decimal(12, 2)
+  netPayableTotal Decimal            @default(0) @db.Decimal(12, 2)
+  calculatedById  String?
+  calculatedAtUtc DateTime?
+  approvedById    String?
+  approvedAtUtc   DateTime?
+  closedAtUtc     DateTime?
+  notes           String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  entries PayrollEntry[]
+
+  @@unique([schoolId, batchNumber])
+  @@index([schoolId, status, periodStart])
+}
+
+model PayrollEntry {
+  id                       String                         @id @default(cuid())
+  schoolId                 String
+  batchId                  String
+  payeeType                PayrollPayeeType
+  payeeId                  String
+  payoutAgreementVersionId String?
+  agreementSnapshotJson    Json
+  grossAmount              Decimal                        @db.Decimal(12, 2)
+  additionsAmount          Decimal                        @default(0) @db.Decimal(12, 2)
+  deductionsAmount         Decimal                        @default(0) @db.Decimal(12, 2)
+  netPayableAmount         Decimal                        @db.Decimal(12, 2)
+  disbursementStatus       PayrollEntryDisbursementStatus @default(NOT_SENT)
+  phase15DisbursementId    String?
+  phase15BankRef           String?
+  settledAtUtc             DateTime?
+  failureReason            String?
+  payslipStorageKey        String?
+  createdAtUtc             DateTime                       @default(now())
+  updatedAtUtc             DateTime                       @updatedAt
+
+  batch     PayableBatch      @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  lineItems PayrollLineItem[]
+
+  @@unique([batchId, payeeType, payeeId])
+  @@index([schoolId, payeeId])
+}
+
+model PayrollLineItem {
+  id                 String          @id @default(cuid())
+  schoolId           String
+  payrollEntryId     String
+  lineType           PayrollLineType
+  sourceWorkRecordId String?         @unique
+  sessionOutcome     String?
+  quantity           Decimal         @db.Decimal(10, 2)
+  unitRate           Decimal         @db.Decimal(12, 2)
+  amount             Decimal         @db.Decimal(12, 2)
+  description        String
+
+  entry PayrollEntry @relation(fields: [payrollEntryId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, payrollEntryId])
+}
+
+model PayrollDeductionProposal {
+  id                           String                      @id @default(cuid())
+  schoolId                     String
+  branchId                     String
+  instructorId                 String
+  sourceType                   DeductionProposalSourceType
+  sourceRecordId               String?
+  responsibilityStatusSnapshot FineResponsibilityStatus
+  evidenceDocumentIds          String[]
+  proposedAmount               Decimal                     @db.Decimal(12, 2)
+  currency                     String
+  justification                String
+  status                       DeductionProposalStatus     @default(PENDING_REVIEW)
+  proposedById                 String
+  reviewedById                 String?
+  reviewedAtUtc                DateTime?
+  appliedToPayrollEntryId      String?
+  rejectionReason              String?
+  createdAt                    DateTime                    @default(now())
+  updatedAt                    DateTime                    @updatedAt
+
+  @@index([schoolId, instructorId, status])
+}
+
+// ============================================================
+// Phase 17: Centralized Notifications, Scheduled Reminders, Multi-Channel Adapters & Inbox
+// ============================================================
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+  WHATSAPP
+}
+
+enum NotificationPriority {
+  URGENT
+  HIGH
+  NORMAL
+  LOW
+}
+
+enum NotificationCategory {
+  LESSONS
+  LICENCE_AND_TESTS
+  PAYMENTS
+  PAYROLL
+  POST_PASS
+  URGENT_SAFETY
+  DISRUPTIONS
+}
+
+enum NotificationReadStatus {
+  UNREAD
+  READ
+}
+
+enum NotificationDeliveryStatus {
+  QUEUED
+  SENDING
+  SENT
+  DELIVERED
+  FAILED
+  SKIPPED_OPT_OUT
+  SKIPPED_NO_CONTACT
+  BOUNCED
+}
+
+enum ScheduledReminderJobStatus {
+  PENDING
+  DISPATCHED
+  CANCELLED
+  SKIPPED
+}
+
+model NotificationTemplate {
+  id               String               @id @default(cuid())
+  schoolId         String?
+  eventKey         String
+  channel          NotificationChannel
+  locale           String               @default("en")
+  priority         NotificationPriority @default(NORMAL)
+  subjectTemplate  String
+  bodyTemplate     String
+  allowedVariables String[]
+  actionLabel      String?
+  deepLinkPattern  String?
+  isActive         Boolean              @default(true)
+  version          Int                  @default(1)
+  updatedById      String
+  updatedAtUtc     DateTime             @updatedAt
+
+  @@unique([schoolId, eventKey, channel, locale, version])
+  @@index([schoolId, eventKey, isActive])
+}
+
+model NotificationPreference {
+  id              String               @id @default(cuid())
+  schoolId        String
+  userId          String
+  eventCategory   NotificationCategory
+  inAppEnabled    Boolean              @default(true)
+  emailEnabled    Boolean              @default(true)
+  smsEnabled      Boolean              @default(true)
+  whatsappEnabled Boolean              @default(false)
+  quietHoursStart String?
+  quietHoursEnd   String?
+
+  @@unique([schoolId, userId, eventCategory])
+}
+
+model Notification {
+  id              String                 @id @default(cuid())
+  schoolId        String
+  branchId        String?
+  recipientUserId String
+  recipientRole   String
+  eventKey        String
+  category        NotificationCategory
+  priority        NotificationPriority   @default(NORMAL)
+  title           String
+  body            String
+  payloadJson     Json
+  deepLinkUrl     String?
+  readStatus      NotificationReadStatus @default(UNREAD)
+  readAtUtc       DateTime?
+  dismissedAtUtc  DateTime?
+  idempotencyKey  String                 @unique
+  createdAtUtc    DateTime               @default(now())
+
+  deliveries NotificationDeliveryAttempt[]
+
+  @@index([schoolId, recipientUserId, readStatus, createdAtUtc])
+}
+
+model NotificationDeliveryAttempt {
+  id                     String                     @id @default(cuid())
+  schoolId               String
+  notificationId         String
+  channel                NotificationChannel
+  providerName           String
+  providerMessageId      String?
+  recipientAddressMasked String?
+  deliveryStatus         NotificationDeliveryStatus @default(QUEUED)
+  attemptCount           Int                        @default(0)
+  lastErrorCode          String?
+  lastErrorMessage       String?
+  sentAtUtc              DateTime?
+  deliveredAtUtc         DateTime?
+  failedAtUtc            DateTime?
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, notificationId, channel])
+}
+
+model ScheduledReminderJob {
+  id                 String                     @id @default(cuid())
+  schoolId           String
+  reminderType       String
+  targetEntityType   String
+  targetEntityId     String
+  leadHours          Int
+  scheduledFireAtUtc DateTime
+  status             ScheduledReminderJobStatus @default(PENDING)
+  dispatchedAtUtc    DateTime?
+
+  @@unique([targetEntityId, reminderType, leadHours, scheduledFireAtUtc])
+  @@index([schoolId, status, scheduledFireAtUtc])
 }

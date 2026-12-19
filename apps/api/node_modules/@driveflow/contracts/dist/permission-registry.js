@@ -254,6 +254,7 @@ export const CANONICAL_PERMISSIONS = [
     def(['CAN_MANAGE_DRIVING_TESTS', 'Licence & Tests', 'Phase 14', S, SB, M, false, false, true]),
     def(['CAN_RECORD_OFFICIAL_TEST_RESULTS', 'Licence & Tests', 'Phase 14', S, SB, H, true, false, true]),
     def(['CAN_OVERRIDE_TEST_PAYMENT_GATE', 'Licence & Tests', 'Phase 14', S, SB, C, true, false, true]),
+    def(['CAN_OVERRIDE_LICENCE_WAIT_PERIOD', 'Licence & Tests', 'Phase 13', S, [ScopeKind.SCHOOL], C, true, false, true, 'Exceptional audited override of DL wait period']),
     // Financial (STAFF)
     def(['CAN_VIEW_STUDENT_BALANCES', 'Financial', 'Phase 10', S, SB, L, false, false, true, 'Balances and invoice status only']),
     def(['CAN_VIEW_FINANCIAL_RECORDS', 'Financial', 'Phase 10', S, SB, H, true, false, true]),

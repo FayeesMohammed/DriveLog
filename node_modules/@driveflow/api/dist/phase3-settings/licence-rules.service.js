@@ -116,5 +116,13 @@ export class LicenceRulesService {
     listVersions(schoolId, templateId) {
         return (this.versions.get(templateId) ?? []).filter((v) => v.schoolId === schoolId);
     }
+    getVersionById(schoolId, versionId) {
+        for (const list of this.versions.values()) {
+            const hit = list.find((v) => v.schoolId === schoolId && v.id === versionId);
+            if (hit)
+                return hit;
+        }
+        return null;
+    }
 }
 //# sourceMappingURL=licence-rules.service.js.map

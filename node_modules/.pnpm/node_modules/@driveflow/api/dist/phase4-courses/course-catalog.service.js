@@ -431,5 +431,11 @@ export class CourseCatalogService {
             return null;
         return snap;
     }
+    getProductById(schoolId, productId) {
+        const prod = this.products.get(productId);
+        if (!prod || prod.schoolId !== schoolId)
+            return null;
+        return prod;
+    }
 }
 //# sourceMappingURL=course-catalog.service.js.map

@@ -135,4 +135,22 @@ export class PayoutAgreementService {
     const approved = list.filter((v) => v.approvedBy !== null);
     return approved.length > 0 ? approved[approved.length - 1] : null;
   }
+
+  getVersionForInstructorOnDate(
+    schoolId: string,
+    instructorId: string,
+    workDateIso: string,
+  ): InstructorPayoutAgreementVersionDto | null {
+    const agreementId = this.agreements.get(`${schoolId}::${instructorId}`);
+    if (!agreementId) return null;
+    const list = (this.versions.get(agreementId) ?? []).filter(
+      (v) =>
+        v.approvedBy !== null &&
+        v.effectiveFrom <= workDateIso &&
+        (!v.effectiveTo || workDateIso <= v.effectiveTo),
+    );
+    return list.length > 0
+      ? list.sort((a, b) => b.versionNumber - a.versionNumber)[0]
+      : null;
+  }
 }
