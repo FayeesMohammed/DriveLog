@@ -294,6 +294,7 @@ export class PersistentAuthStore {
           await this.syncToSupabase(u);
         }
       }
+      await this.syncAuthBackupToSupabase();
     } catch (err) {
       console.warn('[auth] Supabase users load error:', err instanceof Error ? err.message : String(err));
     }
@@ -324,7 +325,6 @@ export class PersistentAuthStore {
         created_at: now,
       };
       this.schools.push(defSchool);
-      this.syncSchoolToSupabase(defSchool);
       changed = true;
     }
 
@@ -390,7 +390,6 @@ export class PersistentAuthStore {
           updated_at: now,
         };
         this.users.push(rec);
-        this.syncToSupabase(rec);
         changed = true;
       }
     }

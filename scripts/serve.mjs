@@ -1026,6 +1026,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/schools/register') {
       const body = await readJsonBody(req);
       const { school, user } = authStore.registerSchool(body);
+      await authStore.syncAuthBackupToSupabase();
       const cookie = signSessionCookie(user);
       res.writeHead(201, {
         'Content-Type': 'application/json',
@@ -1062,6 +1063,7 @@ const server = http.createServer(async (req, res) => {
         email: body.email,
         school_id: body.school_id,
       });
+      await authStore.syncAuthBackupToSupabase();
       const cookie = signSessionCookie(user);
       res.writeHead(201, {
         'Content-Type': 'application/json',
@@ -1136,6 +1138,7 @@ const server = http.createServer(async (req, res) => {
         ...body,
         school_id: sessionUser.school_id || DEFAULT_SCHOOL_ID,
       });
+      await authStore.syncAuthBackupToSupabase();
       res.writeHead(201, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ user }));
       return;
@@ -1153,6 +1156,7 @@ const server = http.createServer(async (req, res) => {
         school_id: sessionUser.school_id || DEFAULT_SCHOOL_ID,
         is_super_admin: Boolean(sessionUser.is_super_admin),
       });
+      await authStore.syncAuthBackupToSupabase();
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ user }));
       return;
@@ -1171,6 +1175,7 @@ const server = http.createServer(async (req, res) => {
         newUsername: body.newUsername,
         newPassword: body.newPassword,
       });
+      await authStore.syncAuthBackupToSupabase();
       const cookie = signSessionCookie(user);
       res.writeHead(200, {
         'Content-Type': 'application/json',
