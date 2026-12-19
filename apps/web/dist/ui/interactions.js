@@ -2500,156 +2500,496 @@ export const INTERACTIONS_SCRIPT = `
   let leafletVehicleMarker = null;
   let leafletPickupMarker = null;
   let leafletDropMarker = null;
-  let leafletRouteLine = null;
-  let gpsSimTimer = null;
+  let leafletUserMarker = null;
+  let leafletRouteLayers = [];
+  let leafletRerouteLine = null;
   let gpsPollTimer = null;
+  let gpsWatchId = null;
+  let lastGpsSentAt = 0;
   let mapPinMode = null;
+  let geocodeTimer = null;
+  let routeRequestVersion = 0;
+  let routeAbortCtrl = null;
+
+  window.__trackingUi = window.__trackingUi || {
+    preference: 'FASTEST',
+    routeLoading: false,
+    routeError: '',
+    mapExpanded: false,
+    gpsError: '',
+    showHistory: false,
+    suggestionsPickup: [],
+    suggestionsDropoff: [],
+  };
+
+  function makePinIcon(color, label) {
+    if (typeof L === 'undefined') return undefined;
+    return L.divIcon({
+      className: 'df-map-pin',
+      html: '<div style="width:26px;height:26px;border-radius:999px;background:' + color + ';color:#fff;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;">' + label + '</div>',
+      iconSize: [26, 26],
+      iconAnchor: [13, 13],
+    });
+  }
+
+  function makeVehicleIcon(heading) {
+    if (typeof L === 'undefined') return undefined;
+    const rot = Number.isFinite(Number(heading)) ? Number(heading) : 0;
+    return L.divIcon({
+      className: 'df-vehicle-pin',
+      html: '<div style="width:30px;height:30px;border-radius:999px;background:#2563EB;color:#fff;border:3px solid #fff;box-shadow:0 2px 10px rgba(37,99,235,0.5);display:flex;align-items:center;justify-content:center;transform:rotate(' + rot + 'deg);font-size:13px;">▲</div>',
+      iconSize: [30, 30],
+      iconAnchor: [15, 15],
+    });
+  }
 
   function setMapPinMode(mode) {
     mapPinMode = mode;
     const hint = document.getElementById('gps-pin-hint');
     if (hint) hint.textContent = mode === 'pickup'
-      ? '👆 Click anywhere on the map below to set the Learner Pickup Point.'
-      : '👆 Click anywhere on the map below to set the Drop Point.';
+      ? 'Click anywhere on the map below to set the Pickup Point (green marker).'
+      : 'Click anywhere on the map below to set the Drop-off Point (red marker).';
   }
 
-  async function syncGpsToServer() {
+  async function loadTrackingSession(autoRouteIfMissing) {
     try {
-      await fetch('/api/gps-tracking', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(appState.gpsTracking),
-      });
-    } catch {}
-  }
-
-  async function pollGpsFromServer() {
-    try {
-      const res = await fetch('/api/gps-tracking');
+      const res = await fetch('/api/tracking/session');
       if (!res.ok) return;
-      const srv = await res.json();
-      const canControlTrip = appState.role === 'INSTRUCTOR' || appState.role === 'ADMIN' || appState.role === 'OFFICE';
-      if (!canControlTrip || !appState.gpsTracking.simRunning) {
-        const changed = srv.liveLat !== appState.gpsTracking.liveLat || srv.simRunning !== appState.gpsTracking.simRunning || srv.pickupLat !== appState.gpsTracking.pickupLat;
-        Object.assign(appState.gpsTracking, srv);
-        saveState();
-        if (leafletVehicleMarker) leafletVehicleMarker.setLatLng([srv.liveLat, srv.liveLng]);
-        if (changed && appState.page === 'tracking') renderPage();
+      const sess = await res.json();
+      window.__trackingSession = sess;
+      if (autoRouteIfMissing && !sess.routeSnapshot && sess.pickup && sess.dropoff) {
+        await recalculateTrackingRoute(true);
+      } else if (appState.page === 'tracking') {
+        renderTrackingMapOverlays();
       }
     } catch {}
+  }
+
+  function debouncedGeocode(kind, query) {
+    if (geocodeTimer) clearTimeout(geocodeTimer);
+    const boxId = kind === 'pickup' ? 'trk-pickup-suggest' : 'trk-dropoff-suggest';
+    const box = document.getElementById(boxId);
+    if (!query || query.trim().length < 2) {
+      if (box) box.style.display = 'none';
+      return;
+    }
+    geocodeTimer = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/tracking/geocode?q=' + encodeURIComponent(query.trim()));
+        if (!res.ok) return;
+        const data = await res.json();
+        const items = data.results || [];
+        if (kind === 'pickup') window.__trackingUi.suggestionsPickup = items;
+        else window.__trackingUi.suggestionsDropoff = items;
+        if (!box) return;
+        if (!items.length) {
+          box.innerHTML = '<div class="trk-suggest-item" style="color:var(--text-muted);">No matching addresses found</div>';
+        } else {
+          box.innerHTML = items.map((it, idx) =>
+            '<div class="trk-suggest-item" onclick="selectGeocodedLocation(\\'' + kind + '\\',' + idx + ')">' + esc(it.formattedAddress) + '</div>'
+          ).join('');
+        }
+        box.style.display = 'block';
+      } catch {}
+    }, 350);
+  }
+
+  async function selectGeocodedLocation(kind, idx) {
+    const items = kind === 'pickup' ? window.__trackingUi.suggestionsPickup : window.__trackingUi.suggestionsDropoff;
+    const item = items && items[idx];
+    const box = document.getElementById(kind === 'pickup' ? 'trk-pickup-suggest' : 'trk-dropoff-suggest');
+    if (box) box.style.display = 'none';
+    if (!item) return;
+    await applyConfirmedLocation(kind, item);
+  }
+
+  async function applyConfirmedLocation(kind, loc) {
+    const trk = window.__trackingSession || {};
+    const nextPickup = kind === 'pickup' ? loc : trk.pickup;
+    const nextDropoff = kind === 'dropoff' ? loc : trk.dropoff;
+    const routeSnap = await fetchRouteSnapshot(nextPickup, nextDropoff);
+    const body = kind === 'pickup' ? { pickup: loc } : { dropoff: loc };
+    if (routeSnap) body.routeSnapshot = routeSnap;
+    try {
+      const res = await fetch('/api/tracking/session/locations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        return toast(err.error || 'Failed to save location', 'error');
+      }
+      window.__trackingSession = await res.json();
+      toast((kind === 'pickup' ? 'Pickup' : 'Drop-off') + ' updated & route recalculated', 'success');
+      if (appState.page === 'tracking') renderPage();
+    } catch {
+      toast('Network error saving location', 'error');
+    }
+  }
+
+  async function useMyLocationForPin(kind) {
+    if (!navigator.geolocation) return toast('Browser geolocation unavailable', 'error');
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        let loc = { formattedAddress: lat.toFixed(5) + ', ' + lng.toFixed(5), lat, lng, placeId: '' };
+        try {
+          const rev = await fetch('/api/tracking/reverse?lat=' + lat + '&lng=' + lng);
+          if (rev.ok) {
+            const d = await rev.json();
+            if (d.location) loc = d.location;
+          }
+        } catch {}
+        await applyConfirmedLocation(kind, loc);
+      },
+      () => {
+        window.__trackingUi.gpsError = 'Location permission denied. Allow browser location access or pick a point on the map.';
+        renderPage();
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  }
+
+  async function fetchRouteSnapshot(pickup, dropoff) {
+    if (!pickup || !dropoff) return null;
+    const reqId = ++routeRequestVersion;
+    if (routeAbortCtrl) routeAbortCtrl.abort();
+    routeAbortCtrl = new AbortController();
+    window.__trackingUi.routeLoading = true;
+    window.__trackingUi.routeError = '';
+    try {
+      const res = await fetch('/api/tracking/route', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: routeAbortCtrl.signal,
+        body: JSON.stringify({
+          originLat: pickup.lat,
+          originLng: pickup.lng,
+          destLat: dropoff.lat,
+          destLng: dropoff.lng,
+          preference: window.__trackingUi.preference || 'FASTEST',
+        }),
+      });
+      if (reqId !== routeRequestVersion) return null;
+      const data = await res.json();
+      window.__trackingUi.routeLoading = false;
+      if (!res.ok) {
+        window.__trackingUi.routeError = data.error || 'Routing provider unavailable';
+        return null;
+      }
+      return data;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return null;
+      window.__trackingUi.routeLoading = false;
+      window.__trackingUi.routeError = 'Routing provider unreachable';
+      return null;
+    }
+  }
+
+  async function recalculateTrackingRoute(silent) {
+    const trk = window.__trackingSession;
+    if (!trk || !trk.pickup || !trk.dropoff) return;
+    if (!silent) renderPage();
+    const snap = await fetchRouteSnapshot(trk.pickup, trk.dropoff);
+    if (snap) {
+      const res = await fetch('/api/tracking/session/locations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ routeSnapshot: snap }),
+      });
+      if (res.ok) window.__trackingSession = await res.json();
+    }
+    if (appState.page === 'tracking') renderPage();
+  }
+
+  function changeRoutePreference(pref) {
+    window.__trackingUi.preference = pref;
+    recalculateTrackingRoute(false);
+  }
+
+  async function selectTrackingRoute(idx) {
+    const trk = window.__trackingSession;
+    if (!trk || !trk.routeSnapshot) return;
+    trk.routeSnapshot.selectedIndex = idx;
+    const res = await fetch('/api/tracking/session/locations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ routeSnapshot: trk.routeSnapshot }),
+    });
+    if (res.ok) window.__trackingSession = await res.json();
+    renderPage();
+  }
+
+  function startDeviceGpsWatch() {
+    if (!navigator.geolocation) {
+      window.__trackingUi.gpsError = 'Device GPS / browser geolocation is not supported on this browser.';
+      renderPage();
+      return;
+    }
+    if (gpsWatchId !== null) return;
+    window.__trackingUi.gpsError = '';
+    gpsWatchId = navigator.geolocation.watchPosition(
+      async (pos) => {
+        const now = Date.now();
+        if (now - lastGpsSentAt < 3000) return;
+        lastGpsSentAt = now;
+        try {
+          const res = await fetch('/api/tracking/session/location', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              accuracy: pos.coords.accuracy,
+              speed: pos.coords.speed,
+              heading: pos.coords.heading,
+              timestamp: new Date(pos.timestamp || now).toISOString(),
+              sourceDevice: 'browser-watchPosition',
+            }),
+          });
+          if (res.ok) {
+            window.__trackingSession = await res.json();
+            if (appState.page === 'tracking') renderTrackingMapOverlays();
+          }
+        } catch {}
+      },
+      (err) => {
+        window.__trackingUi.gpsError = err.code === 1
+          ? 'GPS permission denied by user. Grant location permission to transmit live vehicle coordinates.'
+          : 'GPS signal unavailable (' + err.message + ').';
+        stopDeviceGpsWatch();
+        renderPage();
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+    );
+  }
+
+  function stopDeviceGpsWatch() {
+    if (gpsWatchId !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(gpsWatchId);
+      gpsWatchId = null;
+    }
+  }
+
+  async function startRealTrackingTrip() {
+    const trk = window.__trackingSession || {};
+    const res = await fetch('/api/tracking/session/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        assignedInstructorName: (window.__authUser && window.__authUser.full_name) || 'Instructor',
+        vehicleReg: (appState.vehicles[0] && appState.vehicles[0].registrationNumber) || trk.vehicleReg || 'Training Vehicle',
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) return toast(data.error || 'Could not start tracking', 'error');
+    window.__trackingSession = data;
+    startDeviceGpsWatch();
+    toast('Live tracking started — capturing device GPS', 'success');
+    renderPage();
+  }
+
+  async function confirmTripPickup() {
+    const trk = window.__trackingSession || {};
+    const res = await fetch('/api/tracking/session/confirm-pickup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        lat: trk.latestLocation ? trk.latestLocation.lat : trk.pickup.lat,
+        lng: trk.latestLocation ? trk.latestLocation.lng : trk.pickup.lng,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) return toast(data.error || 'Could not confirm pickup', 'error');
+    window.__trackingSession = data;
+    toast('Pickup confirmed', 'success');
+    renderPage();
+  }
+
+  async function confirmTripDropoff() {
+    const trk = window.__trackingSession || {};
+    const res = await fetch('/api/tracking/session/confirm-dropoff', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        lat: trk.latestLocation ? trk.latestLocation.lat : trk.dropoff.lat,
+        lng: trk.latestLocation ? trk.latestLocation.lng : trk.dropoff.lng,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) return toast(data.error || 'Could not confirm drop-off', 'error');
+    window.__trackingSession = data;
+    stopDeviceGpsWatch();
+    toast('Drop-off confirmed & tracking stopped', 'success');
+    renderPage();
+  }
+
+  async function stopRealTrackingTrip() {
+    const res = await fetch('/api/tracking/session/stop', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason: 'CANCELLED' }),
+    });
+    const data = await res.json();
+    if (!res.ok) return toast(data.error || 'Could not stop tracking', 'error');
+    window.__trackingSession = data;
+    stopDeviceGpsWatch();
+    toast('Tracking stopped', 'success');
+    renderPage();
+  }
+
+  function renderTrackingMapOverlays() {
+    if (!leafletMapInstance || typeof L === 'undefined') return;
+    const trk = window.__trackingSession;
+    if (!trk) return;
+
+    if (leafletPickupMarker) leafletMapInstance.removeLayer(leafletPickupMarker);
+    if (leafletDropMarker) leafletMapInstance.removeLayer(leafletDropMarker);
+    if (leafletVehicleMarker) leafletMapInstance.removeLayer(leafletVehicleMarker);
+    if (leafletRerouteLine) leafletMapInstance.removeLayer(leafletRerouteLine);
+    leafletRouteLayers.forEach((lyr) => leafletMapInstance.removeLayer(lyr));
+    leafletRouteLayers = [];
+
+    if (trk.pickup) {
+      leafletPickupMarker = L.marker([trk.pickup.lat, trk.pickup.lng], { icon: makePinIcon('#16A34A', 'P') })
+        .addTo(leafletMapInstance)
+        .bindPopup('<b>Pickup</b><br/>' + esc(trk.pickup.formattedAddress));
+    }
+    if (trk.dropoff) {
+      leafletDropMarker = L.marker([trk.dropoff.lat, trk.dropoff.lng], { icon: makePinIcon('#DC2626', 'D') })
+        .addTo(leafletMapInstance)
+        .bindPopup('<b>Drop-off</b><br/>' + esc(trk.dropoff.formattedAddress));
+    }
+
+    const snap = trk.routeSnapshot;
+    const selIdx = snap ? (snap.selectedIndex || 0) : 0;
+    if (snap && Array.isArray(snap.routes)) {
+      snap.routes.forEach((rt, idx) => {
+        if (!rt.geometry || !Array.isArray(rt.geometry.coordinates)) return;
+        const latlngs = rt.geometry.coordinates.map(([ln, la]) => [la, ln]);
+        const isSel = idx === selIdx;
+        const line = L.polyline(latlngs, {
+          color: isSel ? '#2563EB' : '#94A3B8',
+          weight: isSel ? 5 : 4,
+          opacity: isSel ? 0.9 : 0.65,
+          dashArray: isSel ? null : '6, 6',
+        }).addTo(leafletMapInstance);
+        line.on('click', () => selectTrackingRoute(idx));
+        leafletRouteLayers.push(line);
+      });
+    }
+
+    if (trk.rerouteSnapshot && trk.rerouteSnapshot.routes && trk.rerouteSnapshot.routes[0]) {
+      const rr = trk.rerouteSnapshot.routes[0];
+      if (rr.geometry && Array.isArray(rr.geometry.coordinates)) {
+        leafletRerouteLine = L.polyline(
+          rr.geometry.coordinates.map(([ln, la]) => [la, ln]),
+          { color: '#D97706', weight: 5, dashArray: '8, 6' }
+        ).addTo(leafletMapInstance);
+      }
+    }
+
+    if (trk.latestLocation) {
+      leafletVehicleMarker = L.marker([trk.latestLocation.lat, trk.latestLocation.lng], { icon: makeVehicleIcon(trk.latestLocation.heading) })
+        .addTo(leafletMapInstance)
+        .bindPopup('<b>Vehicle (' + esc(trk.signalState) + ')</b><br/>Updated: ' + fmtIST(trk.latestLocation.timestamp));
+    }
+  }
+
+  function fitTrackingMapToRoute() {
+    if (!leafletMapInstance || typeof L === 'undefined') return;
+    const trk = window.__trackingSession;
+    if (!trk) return;
+    const pts = [];
+    if (trk.pickup) pts.push([trk.pickup.lat, trk.pickup.lng]);
+    if (trk.dropoff) pts.push([trk.dropoff.lat, trk.dropoff.lng]);
+    if (trk.latestLocation) pts.push([trk.latestLocation.lat, trk.latestLocation.lng]);
+    if (pts.length >= 2) leafletMapInstance.fitBounds(L.latLngBounds(pts), { padding: [40, 40] });
+  }
+
+  function recenterVehicleOnMap() {
+    if (!leafletMapInstance || !window.__trackingSession) return;
+    const trk = window.__trackingSession;
+    const target = trk.latestLocation || trk.pickup;
+    if (target) leafletMapInstance.setView([target.lat, target.lng], 15);
+  }
+
+  function toggleTrackingMapExpand() {
+    window.__trackingUi.mapExpanded = !window.__trackingUi.mapExpanded;
+    renderPage();
+  }
+
+  function toggleTrackingHistory() {
+    window.__trackingUi.showHistory = !window.__trackingUi.showHistory;
+    renderPage();
   }
 
   function initLeafletMap() {
     const el = document.getElementById('leaflet-map');
     if (!el || typeof L === 'undefined') return;
     if (leafletMapInstance) { leafletMapInstance.remove(); leafletMapInstance = null; }
-    const g = appState.gpsTracking;
-    leafletMapInstance = L.map('leaflet-map').setView([g.liveLat, g.liveLng], 13);
 
-    const gMapsRoad = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-      attribution: 'Map data &copy; Google Maps',
-      maxZoom: 20,
-    });
-    const gMapsHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-      attribution: 'Map data &copy; Google Maps',
-      maxZoom: 20,
-    });
-    gMapsRoad.addTo(leafletMapInstance);
-    L.control.layers({ 'Google Maps': gMapsRoad, 'Google Satellite': gMapsHybrid }).addTo(leafletMapInstance);
+    const trk = window.__trackingSession;
+    const center = trk && trk.latestLocation
+      ? [trk.latestLocation.lat, trk.latestLocation.lng]
+      : trk && trk.pickup
+      ? [trk.pickup.lat, trk.pickup.lng]
+      : [appState.gpsTracking.pickupLat, appState.gpsTracking.pickupLng];
 
-    L.marker([g.baseLat, g.baseLng]).addTo(leafletMapInstance).bindPopup('<b>' + esc(getActiveSchoolName()) + '</b><br/>Base School');
-    leafletPickupMarker = L.marker([g.pickupLat, g.pickupLng]).addTo(leafletMapInstance).bindPopup('<b>Pickup:</b> ' + esc(g.pickupLabel));
-    leafletDropMarker = L.marker([g.dropLat, g.dropLng]).addTo(leafletMapInstance).bindPopup('<b>Drop:</b> ' + esc(g.dropLabel));
-    leafletRouteLine = L.polyline([[g.baseLat, g.baseLng], [g.pickupLat, g.pickupLng], [g.dropLat, g.dropLng]], { color: '#0284C7', weight: 4, dashArray: '6, 6' }).addTo(leafletMapInstance);
+    leafletMapInstance = L.map('leaflet-map').setView(center, 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(leafletMapInstance);
 
-    leafletVehicleMarker = L.circleMarker([g.liveLat, g.liveLng], { radius: 11, color: '#FFFFFF', weight: 3, fillColor: '#DC2626', fillOpacity: 1 })
-      .addTo(leafletMapInstance)
-      .bindPopup('<b>Training Vehicle</b><br/>Live GPS');
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition((pos) => {
+        if (!leafletMapInstance) return;
+        if (leafletUserMarker) leafletMapInstance.removeLayer(leafletUserMarker);
+        leafletUserMarker = L.circleMarker([pos.coords.latitude, pos.coords.longitude], {
+          radius: 7, color: '#FFFFFF', weight: 2, fillColor: '#0284C7', fillOpacity: 0.9,
+        }).addTo(leafletMapInstance).bindPopup('Your Current Location');
+      }, () => {});
+    }
 
-    leafletMapInstance.on('click', (ev) => {
+    leafletMapInstance.on('click', async (ev) => {
       if (!mapPinMode) return;
-      if (mapPinMode === 'pickup') {
-        g.pickupLat = ev.latlng.lat;
-        g.pickupLng = ev.latlng.lng;
-        toast('Pickup pin placed on Google Map', 'success');
-      } else if (mapPinMode === 'drop') {
-        g.dropLat = ev.latlng.lat;
-        g.dropLng = ev.latlng.lng;
-        toast('Drop pin placed on Google Map', 'success');
-      }
+      const mode = mapPinMode;
       mapPinMode = null;
-      saveState();
-      syncGpsToServer();
-      renderPage();
+      const lat = ev.latlng.lat;
+      const lng = ev.latlng.lng;
+      let loc = { formattedAddress: lat.toFixed(5) + ', ' + lng.toFixed(5), lat, lng, placeId: '' };
+      try {
+        const rev = await fetch('/api/tracking/reverse?lat=' + lat + '&lng=' + lng);
+        if (rev.ok) {
+          const d = await rev.json();
+          if (d.location) loc = d.location;
+        }
+      } catch {}
+      await applyConfirmedLocation(mode, loc);
     });
+
+    if (!trk) {
+      loadTrackingSession(true);
+    } else {
+      renderTrackingMapOverlays();
+      fitTrackingMapToRoute();
+    }
 
     if (!gpsPollTimer) {
-      gpsPollTimer = setInterval(() => {
-        if (appState.page === 'tracking') pollGpsFromServer();
-      }, 1500);
+      gpsPollTimer = setInterval(async () => {
+        if (appState.page !== 'tracking') return;
+        try {
+          const res = await fetch('/api/tracking/session');
+          if (!res.ok) return;
+          const srv = await res.json();
+          window.__trackingSession = srv;
+          renderTrackingMapOverlays();
+        } catch {}
+      }, 4000);
     }
-  }
-
-  function toggleGpsSimulation() {
-    const g = appState.gpsTracking;
-    g.simRunning = !g.simRunning;
-    if (gpsSimTimer) { clearInterval(gpsSimTimer); gpsSimTimer = null; }
-    if (g.simRunning) {
-      g.useLiveGps = false;
-      g.startedBy = (window.__authUser && window.__authUser.full_name) || 'Instructor';
-      gpsSimTimer = setInterval(() => {
-        if (!appState.gpsTracking.simRunning) return;
-        appState.gpsTracking.progress = (appState.gpsTracking.progress + 0.05) % 1;
-        const p = appState.gpsTracking.progress;
-        const pts = [[g.baseLat, g.baseLng], [g.pickupLat, g.pickupLng], [g.dropLat, g.dropLng]];
-        const seg = p < 0.5 ? 0 : 1;
-        const t = p < 0.5 ? p * 2 : (p - 0.5) * 2;
-        g.liveLat = pts[seg][0] + (pts[seg + 1][0] - pts[seg][0]) * t;
-        g.liveLng = pts[seg][1] + (pts[seg + 1][1] - pts[seg][1]) * t;
-        if (leafletVehicleMarker) leafletVehicleMarker.setLatLng([g.liveLat, g.liveLng]);
-        saveState(true);
-        syncGpsToServer();
-      }, 1500);
-    }
-    saveState();
-    syncGpsToServer();
-    renderPage();
-  }
-  function toggleBrowserGeolocation() {
-    const g = appState.gpsTracking;
-    if (!navigator.geolocation) return toast('Browser geolocation unavailable', 'error');
-    g.useLiveGps = !g.useLiveGps;
-    g.simRunning = false;
-    if (g.useLiveGps) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          g.liveLat = pos.coords.latitude;
-          g.liveLng = pos.coords.longitude;
-          g.startedBy = (window.__authUser && window.__authUser.full_name) || 'Instructor';
-          saveState();
-          syncGpsToServer();
-          toast('Live GPS coordinates locked & shared', 'success');
-          renderPage();
-        },
-        () => {
-          g.useLiveGps = false;
-          toast('Location permission denied — use Travel Simulation instead', 'error');
-          renderPage();
-        },
-      );
-    } else {
-      saveState();
-      syncGpsToServer();
-      renderPage();
-    }
-  }
-  function saveLearnerPickupDrop() {
-    appState.gpsTracking.pickupLabel = document.getElementById('gps-pickup-label').value.trim() || 'Pickup Point';
-    appState.gpsTracking.dropLabel = document.getElementById('gps-drop-label').value.trim() || 'Drop Point';
-    saveState();
-    syncGpsToServer();
-    toast('Pickup & Drop pins saved & synced', 'success');
-    renderPage();
   }
 
   // Bootstrap authenticated session

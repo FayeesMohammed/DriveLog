@@ -611,57 +611,148 @@ export const PORTAL_VIEWS_SCRIPT = `
       '</div>';
   }
 
-  // ==================== LIVE GPS PICKUP & DROP TRACKING (GOOGLE MAPS + LEAFLET) ====================
+  // ==================== LIVE GPS PICKUP & DROP TRACKING ====================
+  function fmtMeters(m) {
+    if (m === null || m === undefined || !Number.isFinite(Number(m))) return '—';
+    const val = Number(m);
+    return val >= 1000 ? (val / 1000).toFixed(2) + ' km' : Math.round(val) + ' m';
+  }
+  function fmtSeconds(s) {
+    if (s === null || s === undefined || !Number.isFinite(Number(s))) return '—';
+    const mins = Math.max(1, Math.round(Number(s) / 60));
+    if (mins < 60) return mins + ' min';
+    const hrs = Math.floor(mins / 60);
+    return hrs + 'h ' + (mins % 60) + 'm';
+  }
+
   function renderGpsTrackingPage() {
-    const gps = appState.gpsTracking;
+    const trk = window.__trackingSession || {
+      id: 'trk-default',
+      status: 'NOT_STARTED',
+      isActiveTrip: false,
+      signalState: 'UNAVAILABLE',
+      pickup: { formattedAddress: appState.gpsTracking.pickupLabel || 'Pickup Point', lat: appState.gpsTracking.pickupLat, lng: appState.gpsTracking.pickupLng, landmark: '' },
+      dropoff: { formattedAddress: appState.gpsTracking.dropLabel || 'Drop Point', lat: appState.gpsTracking.dropLat, lng: appState.gpsTracking.dropLng, landmark: '' },
+      routeSnapshot: null,
+      rerouteSnapshot: null,
+      latestLocation: null,
+      travelledDistanceMeters: 0,
+      remainingDistanceMeters: null,
+      etaSeconds: null,
+      deviationAlert: null,
+      auditLog: [],
+    };
+    const stu = appState.role === 'LEARNER' ? getLearner(appState.activeLearnerId) : null;
+    const pendingDocs = stu ? (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length : 0;
     const isInstructor = appState.role === 'INSTRUCTOR';
     const isLearner = appState.role === 'LEARNER';
     const canControlTrip = isInstructor || appState.role === 'ADMIN' || appState.role === 'OFFICE';
-    const distKm = (2.8 * (1 - gps.progress)).toFixed(1);
-    const etaMins = Math.max(1, Math.round(12 * (1 - gps.progress)));
-    const gmapsUrl = 'https://www.google.com/maps/dir/?api=1&origin=' + gps.baseLat + ',' + gps.baseLng +
-      '&waypoints=' + gps.pickupLat + ',' + gps.pickupLng +
-      '&destination=' + gps.dropLat + ',' + gps.dropLng + '&travelmode=driving';
+    const ui = window.__trackingUi || { preference: 'FASTEST', routeLoading: false, routeError: '', mapExpanded: false, gpsError: '', showHistory: false, suggestionsPickup: [], suggestionsDropoff: [] };
 
-    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
+    const activeSnap = trk.routeSnapshot;
+    const selectedIdx = activeSnap ? (activeSnap.selectedIndex || 0) : 0;
+    const activeRoute = activeSnap && Array.isArray(activeSnap.routes) ? activeSnap.routes[selectedIdx] : null;
+    const sigTone = trk.signalState === 'LIVE' ? 'success' : trk.signalState === 'STALE' ? 'warning' : trk.signalState === 'SIGNAL_LOST' || ui.gpsError ? 'danger' : 'info';
+    const statusTone = trk.status === 'COMPLETED' ? 'success' : trk.status === 'CANCELLED' || trk.status === 'LOCATION_UNAVAILABLE' ? 'danger' : trk.isActiveTrip ? 'indigo' : 'info';
+
     return '' +
       (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
-        '<div><h1>Google Maps Pickup & Drop Live Tracking</h1><p>Real-time Google Maps route from School → Learner Pickup → Drop Point (Asia/Kolkata).</p></div>' +
+        '<div>' +
+          '<h1>Pickup and Drop Tracking</h1>' +
+          '<p>Interactive OpenStreetMap route calculation, address search, and verified live GPS tracking • Session <strong>' + esc(trk.id) + '</strong></p>' +
+        '</div>' +
         '<div class="toolbar">' +
-          (canControlTrip ? '<button class="btn ' + (gps.simRunning ? 'danger' : 'primary') + '" onclick="toggleGpsSimulation()">' + (gps.simRunning ? '⏹ Stop Travel Simulation' : '▶ Start Travel Simulation') + '</button>' : '') +
-          (isInstructor ? '<button class="btn ' + (gps.useLiveGps ? 'active' : '') + '" onclick="toggleBrowserGeolocation()">📍 ' + (gps.useLiveGps ? 'Using Live GPS' : 'Use My Live GPS') + '</button>' : '') +
-          '<a class="btn" href="' + gmapsUrl + '" target="_blank" rel="noopener noreferrer">🗺️ Open in Google Maps ↗</a>' +
+          '<span class="pill ' + statusTone + '">' + fmtEnum(trk.status) + '</span>' +
+          '<span class="pill ' + sigTone + '">GPS: ' + fmtEnum(ui.gpsError ? 'PERMISSION_DENIED' : trk.signalState) + '</span>' +
+          (canControlTrip && !trk.isActiveTrip ? '<button class="btn primary" onclick="startRealTrackingTrip()">▶ Start Tracking</button>' : '') +
+          (canControlTrip && trk.isActiveTrip && !['PASSENGER_PICKED_UP', 'IN_TRANSIT', 'APPROACHING_DROPOFF', 'ARRIVED_AT_DROPOFF'].includes(trk.status)
+            ? '<button class="btn primary" onclick="confirmTripPickup()">✓ Confirm Pickup</button>' : '') +
+          (canControlTrip && trk.isActiveTrip ? '<button class="btn" style="background:#16A34A;border-color:#16A34A;color:#fff;font-weight:600;" onclick="confirmTripDropoff()">🏁 Confirm Drop-off</button>' : '') +
+          (canControlTrip && trk.isActiveTrip ? '<button class="btn danger" onclick="stopRealTrackingTrip()">⏹ Stop Tracking</button>' : '') +
         '</div>' +
       '</div>' +
-      (isLearner ? '<div class="alert-box ' + (gps.simRunning || gps.useLiveGps ? 'success' : 'info') + '">' +
-        (gps.simRunning || gps.useLiveGps
-          ? '🚗 <strong>Live Tracking Active:</strong> Your tutor' + (gps.startedBy ? ' (' + esc(gps.startedBy) + ')' : '') + ' has started the trip. Watch the live vehicle marker below.'
-          : '⏳ <strong>Waiting for Tutor:</strong> Live tracking will begin automatically as soon as your instructor starts the travel simulation.') +
+
+      (ui.gpsError ? '<div class="alert-box danger">⚠ <strong>GPS Status:</strong> ' + esc(ui.gpsError) + '</div>' : '') +
+      (trk.deviationAlert && trk.deviationAlert.detected ? '<div class="alert-box warning">⚠ <strong>Route Deviation Detected:</strong> Vehicle is ' + Math.round(trk.deviationAlert.distanceFromRouteMeters) + ' m off the planned route. ' + (trk.rerouteSnapshot ? 'Updated route from current vehicle position is shown in amber.' : esc(trk.deviationAlert.rerouteError || '')) + '</div>' : '') +
+      (trk.signalState === 'STALE' || trk.signalState === 'SIGNAL_LOST'
+        ? '<div class="alert-box warning">⏳ <strong>Location ' + fmtEnum(trk.signalState) + ':</strong> Last verified GPS update was ' + (trk.lastUpdateAgeSeconds !== null ? trk.lastUpdateAgeSeconds + 's ago' : 'unavailable') + ' (' + (trk.latestLocation ? fmtIST(trk.latestLocation.timestamp) : '—') + '). Old positions are never shown as live.</div>' : '') +
+
+      (isLearner ? '<div class="alert-box ' + (trk.isActiveTrip && trk.signalState === 'LIVE' ? 'success' : 'info') + '">' +
+        (trk.isActiveTrip
+          ? '🚗 <strong>Trip Active:</strong> ' + esc(trk.assignedInstructorName || 'Your instructor') + ' is ' + fmtEnum(trk.status).toLowerCase() + '. Live vehicle updates appear automatically.'
+          : '⏳ <strong>Standby:</strong> You can update your pickup/drop-off points below. Live vehicle tracking begins once your instructor starts the trip.') +
       '</div>' : '') +
-      '<div class="grid-3">' +
-        '<div class="card"><div class="kpi-label">Vehicle Status</div><div class="kpi-value" style="font-size:1.12rem;">' + (gps.simRunning ? 'Tutor Trip Active — En Route' : gps.useLiveGps ? 'Live Browser GPS Active' : 'Standby at School') + '</div><div class="sub tabular">Lat: ' + Number(gps.liveLat).toFixed(4) + ', Lng: ' + Number(gps.liveLng).toFixed(4) + '</div></div>' +
-        '<div class="card"><div class="kpi-label">Estimated Time (ETA)</div><div class="kpi-value text-primary">' + (gps.simRunning ? etaMins + ' mins' : '—') + '</div><div class="sub tabular">Distance remaining: ' + distKm + ' km</div></div>' +
-        '<div class="card"><div class="kpi-label">Learner Pickup & Drop Pins</div><div class="sub">📍 Pickup: <strong>' + esc(gps.pickupLabel) + '</strong> (' + Number(gps.pickupLat).toFixed(4) + ', ' + Number(gps.pickupLng).toFixed(4) + ')</div><div class="sub">🏁 Drop: <strong>' + esc(gps.dropLabel) + '</strong> (' + Number(gps.dropLat).toFixed(4) + ', ' + Number(gps.dropLng).toFixed(4) + ')</div></div>' +
-      '</div>' +
+
       '<div class="card">' +
-        '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">' +
-          '<div class="form-group" style="flex:1;min-width:180px;margin:0;"><label>Pickup Point Name / Landmark</label><input class="text-input" id="gps-pickup-label" value="' + esc(gps.pickupLabel) + '" /></div>' +
-          '<div class="form-group" style="flex:1;min-width:180px;margin:0;"><label>Drop Point Name / Landmark</label><input class="text-input" id="gps-drop-label" value="' + esc(gps.dropLabel) + '" /></div>' +
-          '<button class="btn" onclick="setMapPinMode(\\'pickup\\')">📍 Click Map for Pickup</button>' +
-          '<button class="btn" onclick="setMapPinMode(\\'drop\\')">🏁 Click Map for Drop</button>' +
-          '<button class="btn primary" onclick="saveLearnerPickupDrop()">Save Pins</button>' +
+        '<div class="card-head"><h2>Location Selection & Dynamic Route</h2>' +
+          '<div class="toolbar">' +
+            '<select class="select-input" id="trk-pref-select" onchange="changeRoutePreference(this.value)" aria-label="Route preference">' +
+              '<option value="FASTEST"' + (ui.preference === 'FASTEST' ? ' selected' : '') + '>Fastest Route (Recommended)</option>' +
+              '<option value="SHORTEST"' + (ui.preference === 'SHORTEST' ? ' selected' : '') + '>Shortest Alternative (When Available)</option>' +
+            '</select>' +
+            '<button class="btn" onclick="recalculateTrackingRoute()">↻ Recalculate Route</button>' +
+          '</div>' +
         '</div>' +
-        '<div id="gps-pin-hint" class="sub" style="margin-top:6px;"></div>' +
+        '<div class="grid-2">' +
+          '<div class="form-group trk-search-wrap">' +
+            '<label for="trk-pickup-input">Pickup Address (Green Marker) *</label>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              '<input class="text-input" id="trk-pickup-input" style="flex:1;min-width:160px;" value="' + esc(trk.pickup.formattedAddress) + '" placeholder="Search pickup address..." oninput="debouncedGeocode(\\'pickup\\', this.value)" />' +
+              '<button type="button" class="btn btn-sm" onclick="useMyLocationForPin(\\'pickup\\')" title="Use my current location">◎ GPS</button>' +
+              '<button type="button" class="btn btn-sm" onclick="setMapPinMode(\\'pickup\\')">Map Pin</button>' +
+            '</div>' +
+            '<div id="trk-pickup-suggest" class="trk-suggest-list" style="display:none;"></div>' +
+            '<div class="sub tabular">Lat: ' + Number(trk.pickup.lat).toFixed(5) + ', Lng: ' + Number(trk.pickup.lng).toFixed(5) + (trk.pickup.landmark ? ' • ' + esc(trk.pickup.landmark) : '') + '</div>' +
+          '</div>' +
+          '<div class="form-group trk-search-wrap">' +
+            '<label for="trk-dropoff-input">Drop-off Address (Red Marker) *</label>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              '<input class="text-input" id="trk-dropoff-input" style="flex:1;min-width:160px;" value="' + esc(trk.dropoff.formattedAddress) + '" placeholder="Search drop-off address..." oninput="debouncedGeocode(\\'dropoff\\', this.value)" />' +
+              '<button type="button" class="btn btn-sm" onclick="useMyLocationForPin(\\'dropoff\\')" title="Use my current location">◎ GPS</button>' +
+              '<button type="button" class="btn btn-sm" onclick="setMapPinMode(\\'dropoff\\')">Map Pin</button>' +
+            '</div>' +
+            '<div id="trk-dropoff-suggest" class="trk-suggest-list" style="display:none;"></div>' +
+            '<div class="sub tabular">Lat: ' + Number(trk.dropoff.lat).toFixed(5) + ', Lng: ' + Number(trk.dropoff.lng).toFixed(5) + (trk.dropoff.landmark ? ' • ' + esc(trk.dropoff.landmark) : '') + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div id="gps-pin-hint" class="sub" style="margin-top:4px;"></div>' +
+        (ui.routeLoading ? '<div class="alert-box info" style="margin-top:8px;">Calculating driving route via OSRM...</div>' : '') +
+        (ui.routeError ? '<div class="alert-box danger" style="margin-top:8px;">⚠ ' + esc(ui.routeError) + '</div>' : '') +
+        (activeSnap && activeSnap.routes && activeSnap.routes.length > 1
+          ? '<div class="tabs-bar" style="margin-top:10px;">' + activeSnap.routes.map((rt, idx) =>
+              '<button class="tab-btn ' + (idx === selectedIdx ? 'active' : '') + '" onclick="selectTrackingRoute(' + idx + ')">' + esc(rt.label) + ' (' + fmtMeters(rt.distanceMeters) + ' • ' + fmtSeconds(rt.durationSeconds) + ')</button>'
+            ).join('') + '</div>'
+          : '') +
       '</div>' +
-      '<div class="gps-map-frame">' +
-        '<div id="leaflet-map" style="height:440px;width:100%;z-index:1;"></div>' +
-        '<div class="gps-float-card">' +
-          '<div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.06em;color:#00e1ff;font-weight:600;margin-bottom:4px;">' + (gps.simRunning ? '● Live Route Active' : gps.useLiveGps ? '● Browser GPS' : '● Standby') + '</div>' +
-          '<div style="font-size:0.92rem;font-weight:600;margin-bottom:4px;">' + esc(gps.pickupLabel) + ' → ' + esc(gps.dropLabel) + '</div>' +
-          '<div class="tabular" style="font-size:0.78rem;color:#93A6AE;">ETA: <strong style="color:#E6ECEE;">' + (gps.simRunning ? etaMins + ' mins' : '—') + '</strong> • Remaining: <strong style="color:#E6ECEE;">' + distKm + ' km</strong></div>' +
+
+      '<div class="grid-4">' +
+        '<div class="card"><div class="kpi-label">Planned Distance</div><div class="kpi-value tabular">' + (activeRoute ? fmtMeters(activeRoute.distanceMeters) : 'Unavailable') + '</div><div class="sub">Duration: ' + (activeRoute ? fmtSeconds(activeRoute.durationSeconds) : '—') + '</div></div>' +
+        '<div class="card"><div class="kpi-label">Remaining & ETA</div><div class="kpi-value text-primary tabular">' + fmtSeconds(trk.etaSeconds) + '</div><div class="sub tabular">Remaining: ' + fmtMeters(trk.remainingDistanceMeters) + '</div></div>' +
+        '<div class="card"><div class="kpi-label">Actual Travelled</div><div class="kpi-value tabular">' + fmtMeters(trk.travelledDistanceMeters) + '</div><div class="sub">' + (trk.latestLocation && trk.latestLocation.speed ? 'Speed: ' + Math.round(trk.latestLocation.speed * 3.6) + ' km/h' : 'Speed: —') + '</div></div>' +
+        '<div class="card"><div class="kpi-label">Vehicle & GPS Signal</div><div class="kpi-value" style="font-size:1rem;">' + esc(trk.vehicleReg || 'Assigned Vehicle') + '</div><div class="sub tabular">' + (trk.latestLocation ? 'Updated ' + fmtIST(trk.latestLocation.timestamp) + (trk.latestLocation.accuracy ? ' (±' + Math.round(trk.latestLocation.accuracy) + 'm)' : '') : 'No GPS sample yet') + '</div></div>' +
+      '</div>' +
+
+      '<div class="gps-map-frame ' + (ui.mapExpanded ? 'expanded' : '') + '">' +
+        '<div id="leaflet-map" style="height:450px;width:100%;z-index:1;"></div>' +
+        '<div class="gps-float-card" style="display:flex;flex-direction:column;gap:6px;">' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+            '<button class="btn btn-sm" onclick="fitTrackingMapToRoute()">Fit Route</button>' +
+            '<button class="btn btn-sm" onclick="recenterVehicleOnMap()">Recenter Vehicle</button>' +
+            '<button class="btn btn-sm" onclick="toggleTrackingMapExpand()">' + (ui.mapExpanded ? 'Exit Full View' : 'Expand Map') + '</button>' +
+            '<button class="btn btn-sm" onclick="toggleTrackingHistory()">' + (ui.showHistory ? 'Hide History' : 'Trip History') + '</button>' +
+          '</div>' +
+          '<div class="sub tabular" style="color:#E2E8F0;">' + esc(trk.assignedInstructorName || 'Instructor') + ' • ' + fmtEnum(trk.status) + '</div>' +
         '</div>' +
-      '</div>';
+      '</div>' +
+
+      (ui.showHistory ? '<div class="card"><div class="card-head"><h2>Trip Lifecycle & Audit History</h2><span class="sub">Latest 50 tracking events</span></div>' +
+        ((trk.auditLog || []).length
+          ? '<div class="table-wrap"><table><thead><tr><th>Time (IST)</th><th>Event</th><th>Actor</th><th>Details</th></tr></thead><tbody>' +
+            trk.auditLog.slice(0, 15).map((a) => '<tr><td class="sub tabular">' + fmtIST(a.timestamp) + '</td><td><strong>' + fmtEnum(a.action) + '</strong></td><td>' + esc(a.userName) + ' (' + esc(a.role) + ')</td><td class="sub">' + esc(JSON.stringify(a.details || {})) + '</td></tr>').join('') +
+            '</tbody></table></div>'
+          : '<div class="empty-state">No tracking events recorded yet.</div>') +
+      '</div>' : '');
   }
 
   // ==================== SHARED NOTIFICATIONS ====================

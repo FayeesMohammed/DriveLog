@@ -735,4 +735,22 @@ export const DRIVEFLOW_STYLES = `
     .content { padding: 16px; }
     .grid-4, .grid-3, .form-grid { grid-template-columns: 1fr; }
   }
+
+  /* Pickup & Drop Tracking */
+  .trk-search-wrap { position: relative; }
+  .trk-suggest-list {
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 45;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-md); max-height: 220px; overflow-y: auto; margin-top: 4px;
+  }
+  .trk-suggest-item {
+    padding: 8px 10px; font-size: 0.8rem; cursor: pointer; border-bottom: 1px solid var(--border);
+  }
+  .trk-suggest-item:last-child { border-bottom: none; }
+  .trk-suggest-item:hover { background: var(--surface-subtle); }
+  .gps-map-frame.expanded {
+    position: fixed; inset: 16px; z-index: 70; border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg); background: var(--surface);
+  }
+  .gps-map-frame.expanded #leaflet-map { height: calc(100vh - 32px) !important; }
 `;

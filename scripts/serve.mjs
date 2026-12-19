@@ -11,8 +11,15 @@ import {
   callAiDrivingCoach,
   generateAiMockTestQuestions,
 } from './auth-and-ai.mjs';
+import {
+  calculateDrivingRoute,
+  geocodeAddress,
+  reverseGeocode,
+  TrackingSessionStore,
+} from './tracking-service.mjs';
 loadEnvLocal();
 const authStore = new PersistentAuthStore();
+const trackingStore = new TrackingSessionStore();
 
 const gpsTrackingState = {
   baseLat: 12.9716,
@@ -1178,6 +1185,191 @@ const server = http.createServer(async (req, res) => {
       gpsTrackingState.updatedAt = new Date().toISOString();
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(gpsTrackingState));
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/tracking/geocode') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      const q = url.searchParams.get('q') || '';
+      const results = await geocodeAddress(q);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ results }));
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/tracking/reverse') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      const lat = Number(url.searchParams.get('lat'));
+      const lng = Number(url.searchParams.get('lng'));
+      const location = await reverseGeocode(lat, lng);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ location }));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/tracking/route') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const routeResult = await calculateDrivingRoute({
+        originLat: Number(body.originLat),
+        originLng: Number(body.originLng),
+        destLat: Number(body.destLat),
+        destLng: Number(body.destLng),
+        preference: body.preference || 'FASTEST',
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(routeResult));
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/tracking/session') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      const sid = sessionUser.school_id || DEFAULT_SCHOOL_ID;
+      await trackingStore.loadFromSupabase(sid);
+      const sess = trackingStore.getOrCreateSession(sid);
+      if (!trackingStore.canView(sess, sessionUser)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Not authorized to view this tracking session' }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(trackingStore.computeLiveView(sess)));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/tracking/session/locations') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      const sid = sessionUser.school_id || DEFAULT_SCHOOL_ID;
+      const sess = trackingStore.getOrCreateSession(sid);
+      if (!trackingStore.canView(sess, sessionUser)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Not authorized for this tracking session' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const updated = trackingStore.updateLocations(sess, sessionUser, body);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(updated));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/tracking/session/start') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      const sid = sessionUser.school_id || DEFAULT_SCHOOL_ID;
+      const sess = trackingStore.getOrCreateSession(sid);
+      if (!trackingStore.canControlTrip(sess, sessionUser)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Only authorized staff or assigned instructor can start tracking' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const updated = trackingStore.startTrip(sess, sessionUser, body);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(updated));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/tracking/session/location') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      const sid = sessionUser.school_id || DEFAULT_SCHOOL_ID;
+      const sess = trackingStore.getOrCreateSession(sid);
+      if (!trackingStore.canControlTrip(sess, sessionUser)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Only assigned instructor or staff can submit vehicle GPS' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const updated = await trackingStore.recordGpsUpdate(sess, sessionUser, body);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(updated));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/tracking/session/confirm-pickup') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      const sid = sessionUser.school_id || DEFAULT_SCHOOL_ID;
+      const sess = trackingStore.getOrCreateSession(sid);
+      if (!trackingStore.canControlTrip(sess, sessionUser)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Only authorized staff or instructor can confirm pickup' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const updated = trackingStore.confirmPickup(sess, sessionUser, body);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(updated));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/tracking/session/confirm-dropoff') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      const sid = sessionUser.school_id || DEFAULT_SCHOOL_ID;
+      const sess = trackingStore.getOrCreateSession(sid);
+      if (!trackingStore.canControlTrip(sess, sessionUser)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Only authorized staff or instructor can confirm drop-off' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const updated = trackingStore.confirmDropoff(sess, sessionUser, body);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(updated));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/tracking/session/stop') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      const sid = sessionUser.school_id || DEFAULT_SCHOOL_ID;
+      const sess = trackingStore.getOrCreateSession(sid);
+      if (!trackingStore.canControlTrip(sess, sessionUser)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Only authorized staff or instructor can stop tracking' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const updated = trackingStore.stopTrip(sess, sessionUser, body.reason || 'CANCELLED');
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(updated));
       return;
     }
 
