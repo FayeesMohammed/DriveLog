@@ -235,6 +235,20 @@ export class PersistentAuthStore {
 
     const defaults = [
       {
+        id: '00000000-0000-4000-8000-000000000000',
+        username: 'admin',
+        password: '111',
+        role: 'admin',
+        full_name: 'Main Admin (All Schools)',
+        phone: '+919845000000',
+        email: 'mainadmin@drivelog.in',
+        school_id: DEFAULT_SCHOOL_ID,
+        school_name: DEFAULT_SCHOOL_NAME,
+        linked_entity_id: null,
+        is_super_admin: true,
+        must_change_password: false,
+      },
+      {
         id: '00000000-0000-4000-8000-000000000001',
         username: 'pranav',
         password: '007',
@@ -275,6 +289,7 @@ export class PersistentAuthStore {
           school_id: d.school_id,
           school_name: d.school_name,
           linked_entity_id: d.linked_entity_id,
+          is_super_admin: Boolean(d.is_super_admin),
           must_change_password: d.must_change_password,
           created_at: now,
           updated_at: now,
@@ -297,6 +312,7 @@ export class PersistentAuthStore {
   sanitize(u) {
     if (!u) return null;
     const sid = u.school_id || DEFAULT_SCHOOL_ID;
+    const isSuper = Boolean(u.is_super_admin) || String(u.username || '').toLowerCase() === 'admin';
     return {
       id: u.id,
       username: u.username,
@@ -307,6 +323,7 @@ export class PersistentAuthStore {
       school_id: sid,
       school_name: u.school_name || this.getSchoolName(sid),
       linked_entity_id: u.linked_entity_id,
+      is_super_admin: isSuper,
       must_change_password: u.must_change_password,
       created_at: u.created_at,
       updated_at: u.updated_at,
@@ -458,6 +475,29 @@ export class PersistentAuthStore {
         return { ok: false, error: 'Driving school not found. Check the school name and try again.' };
       }
     }
+
+    const superUser = this.users.find(
+      (u) => u.username.toLowerCase() === clean && (Boolean(u.is_super_admin) || u.username.toLowerCase() === 'admin'),
+    );
+    if (superUser) {
+      if (!verifyPassword(password, superUser.password_hash)) {
+        return { ok: false, error: 'Invalid username or password' };
+      }
+      if (expectedPortal && superUser.role !== String(expectedPortal).toLowerCase()) {
+        return {
+          ok: false,
+          error: `This account belongs to the ${superUser.role.toUpperCase()} portal, not ${String(expectedPortal).toUpperCase()}.`,
+        };
+      }
+      const chosenSchool = targetSchool || this.getSchoolById(DEFAULT_SCHOOL_ID);
+      const sanitized = this.sanitize(superUser);
+      if (chosenSchool) {
+        sanitized.school_id = chosenSchool.id;
+        sanitized.school_name = chosenSchool.school_name;
+      }
+      return { ok: true, user: sanitized };
+    }
+
     const user = this.users.find((u) => {
       if (u.username.toLowerCase() !== clean) return false;
       if (targetSchool) return (u.school_id || DEFAULT_SCHOOL_ID) === targetSchool.id;
@@ -583,6 +623,7 @@ export function signSessionCookie(user) {
     uid: user.id,
     role: user.role,
     username: user.username,
+    school_id: user.school_id || DEFAULT_SCHOOL_ID,
     exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
   })).toString('base64url');
   const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
@@ -603,7 +644,16 @@ export function verifySessionCookie(req, authStore) {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     if (!data.exp || data.exp < Date.now()) return null;
     const user = authStore.users.find((u) => u.id === data.uid);
-    return user ? authStore.sanitize(user) : null;
+    if (!user) return null;
+    const sanitized = authStore.sanitize(user);
+    if (sanitized.is_super_admin && data.school_id) {
+      const targetSchool = authStore.getSchoolById(data.school_id);
+      if (targetSchool) {
+        sanitized.school_id = targetSchool.id;
+        sanitized.school_name = targetSchool.school_name;
+      }
+    }
+    return sanitized;
   } catch {
     return null;
   }

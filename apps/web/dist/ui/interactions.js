@@ -1809,6 +1809,39 @@ export const INTERACTIONS_SCRIPT = `
     }
     const sideEl = document.getElementById('sidebar-school-name');
     if (sideEl) sideEl.textContent = sName;
+    const sw = document.getElementById('super-school-switcher');
+    if (sw) {
+      const u = window.__authUser;
+      if (u && u.is_super_admin) {
+        sw.style.display = 'block';
+        fetch('/api/schools').then((r) => r.ok ? r.json() : null).then((data) => {
+          if (!data || !Array.isArray(data.schools)) return;
+          sw.innerHTML = data.schools.map((s) =>
+            '<option style="color:#0F172A;" value="' + esc(s.id) + '"' + (s.id === u.school_id ? ' selected' : '') + '>' + esc(s.school_name) + '</option>'
+          ).join('');
+        }).catch(() => {});
+      } else {
+        sw.style.display = 'none';
+      }
+    }
+  }
+
+  async function switchSuperAdminSchool(schoolId) {
+    if (!schoolId) return;
+    try {
+      const res = await fetch('/api/auth/switch-school', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ school_id: schoolId }),
+      });
+      const data = await res.json();
+      if (!res.ok) return toast(data.error || 'Could not switch school', 'error');
+      window.__trackingSession = null;
+      applyAuthenticatedUser(data.user);
+      toast('Switched workspace to ' + data.user.school_name, 'success');
+    } catch {
+      toast('Network error switching driving school', 'error');
+    }
   }
 
   function applyAuthenticatedUser(user) {
@@ -1850,7 +1883,7 @@ export const INTERACTIONS_SCRIPT = `
     const schoolName = (document.getElementById('auth-school')?.value || '').trim();
     const username = document.getElementById('auth-username').value.trim();
     const password = document.getElementById('auth-password').value;
-    if (!schoolName) {
+    if (!schoolName && username.toLowerCase() !== 'admin') {
       errEl.textContent = 'Please enter your Driving School Name.';
       return;
     }

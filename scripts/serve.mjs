@@ -1027,6 +1027,29 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'POST' && url.pathname === '/api/auth/switch-school') {
+      if (!sessionUser || !sessionUser.is_super_admin) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Main Admin access required' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const targetSchool = authStore.getSchoolById(body.school_id);
+      if (!targetSchool) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Driving school not found' }));
+        return;
+      }
+      const nextUser = { ...sessionUser, school_id: targetSchool.id, school_name: targetSchool.school_name };
+      const cookie = signSessionCookie(nextUser);
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Set-Cookie': `df_session=${cookie}; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800`,
+      });
+      res.end(JSON.stringify({ user: nextUser }));
+      return;
+    }
+
     if (req.method === 'GET' && url.pathname === '/api/auth/users') {
       if (!sessionUser || !['admin', 'office'].includes(sessionUser.role)) {
         res.writeHead(403, { 'Content-Type': 'application/json' });

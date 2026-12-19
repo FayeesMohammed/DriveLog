@@ -31,6 +31,7 @@ export function renderDriveFlowHtml(): string {
       <div class="school-pill-body">
         <span class="portal-tag" id="portal-tag">ADMIN / OWNER PORTAL</span>
         <strong id="sidebar-school-name">DriveLog</strong>
+        <select id="super-school-switcher" class="select-input" style="display:none;width:100%;height:28px;font-size:0.75rem;margin:6px 0 4px;background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.2);" onchange="switchSuperAdminSchool(this.value)" aria-label="Switch Driving School"></select>
         <span>HQ Branch • Asia/Kolkata (IST)</span>
       </div>
     </div>
@@ -69,8 +70,8 @@ export function renderDriveFlowHtml(): string {
       <!-- MODE 1: Log In (School Name + Username + Password, Auto-Detect Role) -->
       <form id="auth-login-form" onsubmit="submitLogin(event)">
         <div class="form-group">
-          <label for="auth-school">Driving School Name *</label>
-          <input class="text-input" id="auth-school" list="auth-school-datalist" required autocomplete="organization" placeholder="Enter your driving school name" />
+          <label for="auth-school">Driving School Name <span class="sub">(optional for Main Admin)</span></label>
+          <input class="text-input" id="auth-school" list="auth-school-datalist" autocomplete="organization" placeholder="Enter your driving school name" />
           <datalist id="auth-school-datalist"></datalist>
         </div>
         <div class="form-group">
