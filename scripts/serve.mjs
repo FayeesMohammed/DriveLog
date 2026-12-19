@@ -952,6 +952,24 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'POST' && url.pathname === '/api/auth/signup') {
+      const body = await readJsonBody(req);
+      const user = authStore.signupLearner({
+        username: body.username,
+        password: body.password,
+        full_name: body.full_name,
+        phone: body.phone,
+        email: body.email,
+      });
+      const cookie = signSessionCookie(user);
+      res.writeHead(201, {
+        'Content-Type': 'application/json',
+        'Set-Cookie': `df_session=${cookie}; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800`,
+      });
+      res.end(JSON.stringify({ user }));
+      return;
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/auth/logout') {
       res.writeHead(200, {
         'Content-Type': 'application/json',
@@ -1392,5 +1410,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(port, () => {
-  console.log(`DriveFlow SaaS Application running at http://localhost:${port}`);
+  console.log(`DriveLog SaaS Application running at http://localhost:${port}`);
 });

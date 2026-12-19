@@ -62,6 +62,7 @@ export const INTERACTIONS_SCRIPT = `
         { id: 'courses', label: 'My Course & Fee Log', icon: '📘' },
         { id: 'mocktest', label: 'LL Study & RTO Mock Test', icon: '📝' },
         { id: 'testguide', label: 'Test Guide & Do\\'s / Don\\'ts', icon: '📋' },
+        { id: 'documents', label: 'Documents & Profile', icon: '🪪' },
         { id: 'finance', label: 'My Fees, Payments & Receipts', icon: '🧾' },
         { id: 'notifications', label: 'Notifications', icon: '🔔', badge: true },
         { id: 'security', label: 'Account & Security', icon: '🔐' },
@@ -161,6 +162,16 @@ export const INTERACTIONS_SCRIPT = `
     if (roleLabelEl) roleLabelEl.textContent = fmtEnum(appState.role);
     if (userLabelEl && u) userLabelEl.textContent = u.full_name + ' (@' + u.username + ')';
 
+    const sbAv = document.getElementById('sidebar-user-avatar');
+    const sbName = document.getElementById('sidebar-user-name');
+    const sbRole = document.getElementById('sidebar-user-role');
+    if (u) {
+      const initials = (u.full_name || u.username || 'DF').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+      if (sbAv) sbAv.textContent = initials;
+      if (sbName) sbName.textContent = u.full_name;
+      if (sbRole) sbRole.textContent = fmtEnum(appState.role) + ' • @' + u.username;
+    }
+
     const aiFab = document.getElementById('ai-coach-fab');
     if (aiFab) aiFab.style.display = appState.role === 'LEARNER' ? 'inline-flex' : 'none';
     const sosBtn = document.getElementById('sos-topbar-btn');
@@ -174,7 +185,7 @@ export const INTERACTIONS_SCRIPT = `
     let pageLabel = appState.page;
     groups.forEach((g) => g.items.forEach((it) => { if (it.id === appState.page) pageLabel = it.label; }));
     const roleName = fmtEnum(appState.role);
-    document.getElementById('breadcrumbs').innerHTML = '<span>DriveFlow</span> / <span>' + esc(roleName) + '</span> / <strong>' + esc(pageLabel) + '</strong>';
+    document.getElementById('breadcrumbs').innerHTML = '<span>DriveLog</span> / <span>' + esc(roleName) + '</span> / <strong>' + esc(pageLabel) + '</strong>';
 
     if (appState.role === 'ADMIN') {
       if (appState.page === 'dashboard') root.innerHTML = renderAdminDashboard();
@@ -219,6 +230,7 @@ export const INTERACTIONS_SCRIPT = `
       else if (appState.page === 'courses') root.innerHTML = renderLearnerCourse();
       else if (appState.page === 'mocktest') root.innerHTML = renderLearnerMockHub();
       else if (appState.page === 'testguide') root.innerHTML = renderTestGuidePage();
+      else if (appState.page === 'documents') root.innerHTML = renderLearnerDocumentsPage();
       else if (appState.page === 'finance') root.innerHTML = renderLearnerFinance();
       else if (appState.page === 'notifications') root.innerHTML = renderNotificationsPage();
       else if (appState.page === 'security') root.innerHTML = renderAccountSecurityPage();
@@ -425,8 +437,22 @@ export const INTERACTIONS_SCRIPT = `
         '<div class="card"><h3>Skill Assessment Scores</h3>' +
           Object.entries(l.skills).map(([k, v]) => '<div class="bar-row"><span class="bar-label">' + fmtEnum(k) + '</span><div class="bar-track"><div class="progress-fill" style="width:' + Math.round((v / 5) * 100) + '%"></div></div><span class="bar-val">' + v.toFixed(1) + ' / 5.0</span></div>').join('') +
         '</div>' +
-        '<div class="card"><h3>Documents & Attendance</h3>' +
-          l.documents.map((d) => '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);"><span>' + esc(d.name) + '</span><span class="pill success">' + fmtEnum(d.status) + '</span></div>').join('') +
+        '<div class="card"><h3>Documents &amp; Verification</h3>' +
+          (l.documents || []).map((d, idx) => {
+            const tone = d.status === 'VERIFIED' ? 'success' : d.status === 'REJECTED' ? 'danger' : 'warning';
+            const canVerify = appState.role === 'ADMIN' || appState.role === 'OFFICE';
+            return '<div style="padding:8px 0;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:6px;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+                '<span><strong>' + esc(d.name) + '</strong>' + (d.fileName ? ' <span class="sub">(' + esc(d.fileName) + ')</span>' : '') + '</span>' +
+                '<span class="pill ' + tone + '">' + fmtEnum(d.status) + '</span>' +
+              '</div>' +
+              (d.rejectionReason ? '<div class="sub text-danger">Reason: ' + esc(d.rejectionReason) + '</div>' : '') +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                (d.dataUrl ? '<button class="btn btn-sm" onclick="previewLearnerDoc(\\'' + l.id + '\\',' + idx + ')">👁 Preview</button>' : '<span class="sub">Awaiting upload</span>') +
+                (canVerify ? '<button class="btn btn-sm success" onclick="verifyLearnerDoc(\\'' + l.id + '\\',' + idx + ')">✓ Verify / Approve</button><button class="btn btn-sm danger" onclick="rejectLearnerDoc(\\'' + l.id + '\\',' + idx + ')">✕ Reject</button>' : '') +
+              '</div>' +
+            '</div>';
+          }).join('') +
         '</div>' +
         '<div class="card"><h3>Invoices</h3>' +
           invs.map((i) => '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);"><strong class="tabular">' + esc(i.invoiceNumber) + '</strong><span>' + fmtINR(i.grandTotal) + ' • <span class="pill ' + (i.status === 'PAID' ? 'success' : 'warning') + '">' + fmtEnum(i.status) + '</span></span></div>').join('') +
@@ -1572,7 +1598,7 @@ export const INTERACTIONS_SCRIPT = `
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'driveflow-executive-report.csv';
+    a.download = 'drivelog-executive-report.csv';
     a.click();
     toast('CSV report downloaded', 'success');
   }
@@ -1593,16 +1619,33 @@ export const INTERACTIONS_SCRIPT = `
     );
   }
 
-  // ==================== AUTH, CREDENTIAL SLIPS & AI COACH ====================
-  let selectedAuthPortal = 'admin';
-
-  function selectAuthPortal(portal) {
-    selectedAuthPortal = portal;
-    document.querySelectorAll('.portal-tab-btn').forEach((b) => {
-      b.classList.toggle('active', b.getAttribute('data-portal') === portal);
+  // ==================== AUTH, SIGNUP, DOC VERIFICATION & AI COACH ====================
+  function switchAuthMode(mode) {
+    document.querySelectorAll('#auth-mode-tabs .portal-tab-btn').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-mode') === mode);
     });
-    const errEl = document.getElementById('auth-error');
-    if (errEl) errEl.textContent = '';
+    document.getElementById('auth-login-form').style.display = mode === 'login' ? 'block' : 'none';
+    document.getElementById('auth-signup-form').style.display = mode === 'signup' ? 'block' : 'none';
+    document.getElementById('auth-docs-step').style.display = 'none';
+    document.getElementById('auth-mode-tabs').style.display = 'grid';
+    document.getElementById('auth-error').textContent = '';
+    const suErr = document.getElementById('su-error');
+    if (suErr) suErr.textContent = '';
+  }
+
+  function onSignupLicenceStatusChange() {
+    const val = document.getElementById('su-lic-status').value;
+    document.getElementById('su-ll-fields').style.display = val === 'HAS_LL' ? 'block' : 'none';
+    document.getElementById('su-dl-fields').style.display = val === 'EXPIRED_DL' ? 'block' : 'none';
+  }
+
+  function togglePasswordVisibility(inputId, btnId) {
+    const inp = document.getElementById(inputId || 'auth-password');
+    const btn = document.getElementById(btnId || 'auth-pw-eye');
+    if (!inp) return;
+    const isPw = inp.type === 'password';
+    inp.type = isPw ? 'text' : 'password';
+    if (btn) btn.textContent = isPw ? '🙈' : '👁';
   }
 
   async function initAuth() {
@@ -1642,11 +1685,11 @@ export const INTERACTIONS_SCRIPT = `
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password, portal: selectedAuthPortal }),
+        body: JSON.stringify({ username, password }),
       });
       const data = await res.json();
       if (!res.ok) {
-        errEl.textContent = data.error || 'Authentication failed';
+        errEl.textContent = 'Invalid username or password';
         return;
       }
       document.getElementById('auth-password').value = '';
@@ -1655,6 +1698,182 @@ export const INTERACTIONS_SCRIPT = `
     } catch {
       errEl.textContent = 'Network error while signing in';
     }
+  }
+
+  async function submitLearnerSignup(ev) {
+    ev.preventDefault();
+    const errEl = document.getElementById('su-error');
+    errEl.textContent = '';
+    const fullName = document.getElementById('su-name').value.trim();
+    const address = document.getElementById('su-address').value.trim();
+    const rawPhone = document.getElementById('su-phone').value.trim().replace(/[\\s-]/g, '');
+    const email = document.getElementById('su-email').value.trim();
+    const username = document.getElementById('su-user').value.trim();
+    const password = document.getElementById('su-pass').value;
+    const vehicleChoice = document.getElementById('su-vehicle').value;
+    const licStatus = document.getElementById('su-lic-status').value;
+    const llNumber = (document.getElementById('su-ll-num')?.value || '').trim();
+    const llIssueDate = document.getElementById('su-ll-issue')?.value || '';
+    const llValidUntil = document.getElementById('su-ll-exp')?.value || '';
+    const dlNumber = (document.getElementById('su-dl-num')?.value || '').trim();
+
+    if (!/^(\\+91)?[6-9]\\d{9}$/.test(rawPhone)) {
+      errEl.textContent = 'Enter a valid 10-digit Indian mobile number.';
+      return;
+    }
+    if (licStatus === 'HAS_LL' && !llNumber) {
+      errEl.textContent = 'Please enter your existing LL Number.';
+      return;
+    }
+    if (licStatus === 'EXPIRED_DL' && !dlNumber) {
+      errEl.textContent = 'Please enter your expired DL Number.';
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password, full_name: fullName, phone: rawPhone, email }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.error || 'Could not create account';
+        return;
+      }
+
+      const stuId = data.user.linked_entity_id || ('stu-' + Date.now());
+      const docs = [
+        { name: 'ID / Address Proof', status: 'PENDING', fileName: '', dataUrl: '', rejectionReason: '' },
+        { name: 'Passport-Size Photo', status: 'PENDING', fileName: '', dataUrl: '', rejectionReason: '' },
+      ];
+      if (licStatus === 'HAS_LL') docs.push({ name: "Existing Learner's Licence (LL)", status: 'PENDING', fileName: '', dataUrl: '', rejectionReason: '' });
+      if (licStatus === 'EXPIRED_DL') docs.push({ name: 'Expired Driving Licence (DL)', status: 'PENDING', fileName: '', dataUrl: '', rejectionReason: '' });
+
+      appState.learners.unshift({
+        id: stuId,
+        fullName,
+        phone: rawPhone,
+        email,
+        address,
+        vehicleChoice,
+        courseId: (appState.courses.find((c) => c.active) || {}).id || '',
+        instructorId: '',
+        lessonsTotal: 20,
+        lessonsCompleted: 0,
+        existingLicenceStatus: licStatus,
+        licenceStage: licStatus === 'HAS_LL' ? 'WAITING_LL_PERIOD' : 'LL_APPLICATION',
+        llNumber, llIssueDate, llValidUntil, dlNumber,
+        mockReadiness: 0,
+        skills: { clutch: 0, steering: 0, braking: 0, lane: 0, parking: 0 },
+        attendance: [],
+        documents: docs,
+      });
+      pushNotification('ADMIN', 'NORMAL', 'New Learner Sign Up: ' + fullName, 'Uploaded profile awaiting document verification (' + fmtEnum(vehicleChoice) + ').', 'students');
+      pushNotification('OFFICE', 'NORMAL', 'New Learner Sign Up: ' + fullName, 'Uploaded profile awaiting document verification (' + fmtEnum(vehicleChoice) + ').', 'students');
+      saveState();
+
+      window.__pendingSignupUser = data.user;
+      renderPostSignupDocsStep(stuId);
+      toast('Account created! Upload your verification documents below.', 'success');
+    } catch {
+      errEl.textContent = 'Network error during sign up';
+    }
+  }
+
+  function renderPostSignupDocsStep(learnerId) {
+    const stu = getLearner(learnerId);
+    if (!stu) return;
+    document.getElementById('auth-login-form').style.display = 'none';
+    document.getElementById('auth-signup-form').style.display = 'none';
+    document.getElementById('auth-mode-tabs').style.display = 'none';
+    const box = document.getElementById('auth-docs-step');
+    box.style.display = 'block';
+    box.innerHTML = '' +
+      '<h2 style="margin:0 0 4px;">Upload Verification Documents</h2>' +
+      '<div class="sub" style="margin-bottom:14px;">Upload PDF, JPG, or PNG files. You can also finish uploading later from your Learner Portal.</div>' +
+      '<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">' +
+        (stu.documents || []).map((d, idx) =>
+          '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--border);border-radius:8px;gap:8px;">' +
+            '<div><strong>' + esc(d.name) + '</strong><div class="sub">' + (d.fileName ? esc(d.fileName) : 'Pending upload') + '</div></div>' +
+            '<label class="btn btn-sm ' + (d.dataUrl ? 'success' : 'primary') + '" style="cursor:pointer;">' + (d.dataUrl ? '✓ Uploaded' : 'Upload') +
+              '<input type="file" accept="image/png,image/jpeg,application/pdf" style="display:none;" onchange="uploadLearnerDocumentFile(event, \\'' + stu.id + '\\',' + idx + ', true)" />' +
+            '</label>' +
+          '</div>'
+        ).join('') +
+      '</div>' +
+      '<button type="button" class="btn primary" style="width:100%;height:40px;" onclick="completeSignupToDashboard()">Complete &amp; Go to Dashboard →</button>';
+  }
+
+  function completeSignupToDashboard() {
+    const user = window.__pendingSignupUser;
+    document.getElementById('auth-docs-step').style.display = 'none';
+    document.getElementById('auth-mode-tabs').style.display = 'grid';
+    switchAuthMode('login');
+    if (user) applyAuthenticatedUser(user);
+  }
+
+  function uploadLearnerDocumentFile(ev, learnerId, docIdx, isSignupStep) {
+    const file = ev.target.files[0];
+    if (!file) return;
+    const stu = getLearner(learnerId);
+    if (!stu || !stu.documents[docIdx]) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      stu.documents[docIdx].fileName = file.name;
+      stu.documents[docIdx].dataUrl = String(reader.result || '');
+      stu.documents[docIdx].status = 'PENDING_VERIFICATION';
+      stu.documents[docIdx].rejectionReason = '';
+      pushNotification('OFFICE', 'NORMAL', 'Document Uploaded: ' + stu.fullName, stu.documents[docIdx].name + ' uploaded for verification.', 'students');
+      pushNotification('ADMIN', 'NORMAL', 'Document Uploaded: ' + stu.fullName, stu.documents[docIdx].name + ' uploaded for verification.', 'students');
+      saveState();
+      toast(stu.documents[docIdx].name + ' uploaded!', 'success');
+      if (isSignupStep) renderPostSignupDocsStep(learnerId);
+      else renderPage();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function previewLearnerDoc(learnerId, docIdx) {
+    const stu = getLearner(learnerId);
+    const d = stu && stu.documents[docIdx];
+    if (!d || !d.dataUrl) return;
+    const isPdf = d.dataUrl.startsWith('data:application/pdf');
+    showDynamicModal('Document Preview — ' + d.name, '' +
+      (isPdf
+        ? '<iframe src="' + d.dataUrl + '" style="width:100%;height:420px;border:1px solid var(--border);border-radius:8px;"></iframe>'
+        : '<div style="text-align:center;"><img src="' + d.dataUrl + '" style="max-width:100%;max-height:420px;border-radius:8px;border:1px solid var(--border);" /></div>') +
+      '<div style="display:flex;justify-content:flex-end;margin-top:12px;"><button class="btn primary" onclick="closeDynamicModal()">Close</button></div>',
+      true
+    );
+  }
+
+  function verifyLearnerDoc(learnerId, docIdx) {
+    const stu = getLearner(learnerId);
+    const d = stu && stu.documents[docIdx];
+    if (!d) return;
+    d.status = 'VERIFIED';
+    d.rejectionReason = '';
+    pushNotification('LEARNER', 'NORMAL', 'Document Verified: ' + d.name, 'Your ' + d.name + ' has been verified by the school office.', 'documents');
+    saveState();
+    toast(d.name + ' marked Verified', 'success');
+    renderDrawer();
+    renderPage();
+  }
+
+  function rejectLearnerDoc(learnerId, docIdx) {
+    const stu = getLearner(learnerId);
+    const d = stu && stu.documents[docIdx];
+    if (!d) return;
+    const reason = prompt('Reason for rejecting ' + d.name + ':', 'Image blurry or unreadable — please re-upload.');
+    if (reason === null) return;
+    d.status = 'REJECTED';
+    d.rejectionReason = reason;
+    pushNotification('LEARNER', 'URGENT', 'Document Rejected: ' + d.name, 'Please re-upload your ' + d.name + ': ' + reason, 'documents');
+    saveState();
+    toast(d.name + ' rejected & learner notified', 'error');
+    renderDrawer();
+    renderPage();
   }
 
   async function logoutUser() {
@@ -1769,7 +1988,7 @@ export const INTERACTIONS_SCRIPT = `
     if (!body) return;
     body.innerHTML = (appState.aiCoachMessages || []).map((m) =>
       '<div class="ai-msg ' + (m.role === 'user' ? 'user' : 'assistant') + '">' + esc(m.text) + '</div>'
-    ).join('') + (appState.aiCoachLoading ? '<div class="ai-msg assistant">Thinking...</div>' : '');
+    ).join('') + (appState.aiCoachLoading ? '<div class="ai-msg assistant">' + renderDriveFlowCarLoader({ size: 'sm', surface: 'white', label: 'Coach is thinking…' }) + '</div>' : '');
     body.scrollTop = body.scrollHeight;
   }
   async function sendAiCoachPrompt(presetText) {

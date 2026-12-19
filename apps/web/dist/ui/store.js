@@ -8,6 +8,7 @@ export const CLIENT_STORE_SCRIPT = `
     calView: 'MONTH',
     notifFilter: 'ALL',
     enqTab: 'ALL',
+    learnerFilter: 'ALL',
     financeTab: 'INVOICES',
     searchQuery: '',
     sortField: '',
@@ -19,7 +20,7 @@ export const CLIENT_STORE_SCRIPT = `
     aiCoachMessages: [
       {
         role: 'assistant',
-        text: 'Namaste! I am your DriveFlow AI Driving Coach. Tell me what you want to improve (e.g. clutch control, hill starts, reverse parking) or ask any RTO test question!',
+        text: 'Namaste! I am your DriveLog AI Driving Coach. Tell me what you want to improve (e.g. clutch control, hill starts, reverse parking) or ask any RTO test question!',
       },
     ],
     upiSettings: {

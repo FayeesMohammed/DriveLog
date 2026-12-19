@@ -241,6 +241,34 @@ export class PersistentAuthStore {
     return { ok: true, user: this.sanitize(user) };
   }
 
+  signupLearner({ username, password, full_name, phone, email }) {
+    const clean = String(username || '').trim().toLowerCase();
+    if (!clean || clean.length < 3) throw new Error('Username must be at least 3 characters');
+    if (!password || String(password).length < 3) throw new Error('Password must be at least 3 characters');
+    if (this.users.some((u) => u.username.toLowerCase() === clean)) {
+      throw new Error(`Username "${clean}" is already taken`);
+    }
+    const now = new Date().toISOString();
+    const linkedId = 'stu-' + Date.now();
+    const rec = {
+      id: crypto.randomUUID(),
+      username: clean,
+      password_hash: hashPassword(password),
+      role: 'learner',
+      full_name: String(full_name || clean),
+      phone: phone || null,
+      email: email || null,
+      linked_entity_id: linkedId,
+      must_change_password: false,
+      created_at: now,
+      updated_at: now,
+    };
+    this.users.push(rec);
+    this.save();
+    this.syncToSupabase(rec);
+    return this.sanitize(rec);
+  }
+
   provisionUser({ username, password, role, full_name, phone, email, linked_entity_id }) {
     const clean = String(username || '').trim().toLowerCase();
     if (!clean || clean.length < 3) throw new Error('Username must be at least 3 characters');
@@ -349,7 +377,7 @@ export async function callAiDrivingCoach({ message, history, learnerContext }) {
   }
 
   const systemPrompt =
-    'You are DriveFlow AI Driving Coach, a friendly, expert Indian driving instructor. ' +
+    'You are DriveLog AI Driving Coach, a friendly, expert Indian driving instructor. ' +
     'Help the learner master clutch control, steering, hill starts, H-track & 8-track RTO tests, parallel/reverse parking, lane discipline, Indian traffic rules, and LL/DL preparation. ' +
     'CRITICAL RULE: Whenever the learner explicitly mentions something they want to improve or struggle with (e.g., clutch control, hill starts, reverse parking, steering, braking, lane discipline), you MUST:\n' +
     '1. Acknowledge and clearly list/summarize the exact improvement area(s) they mentioned as bullet points.\n' +

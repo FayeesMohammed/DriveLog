@@ -131,6 +131,8 @@ export const ADMIN_VIEWS_SCRIPT = `
           '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:4px;">' +
             '<button class="btn btn-sm primary" onclick="openEnquiryModal()">+ Enquiry</button>' +
             '<button class="btn btn-sm" onclick="openAddLearnerModal()">+ Learner</button>' +
+            '<button class="btn btn-sm" onclick="openAddInstructorModal()">+ Add Instructor</button>' +
+            '<button class="btn btn-sm" onclick="navigate(\\'instructors\\')">Manage Instructors</button>' +
             '<button class="btn btn-sm" onclick="openBookingModal()">+ Lesson</button>' +
             '<button class="btn btn-sm" onclick="appState.financeTab=\\'UPI_SETTINGS\\';navigate(\\'finance\\')">QR Settings</button>' +
           '</div>' +
@@ -214,34 +216,45 @@ export const ADMIN_VIEWS_SCRIPT = `
 
   function renderAdminLearners() {
     const q = appState.searchQuery.toLowerCase();
-    const rows = appState.learners.filter((l) => !q || l.fullName.toLowerCase().includes(q) || l.phone.includes(q));
+    const hasPendingDoc = (l) => (l.documents || []).some((d) => d.status === 'PENDING' || d.status === 'PENDING_VERIFICATION' || d.status === 'REJECTED');
+    const pendingDocsCount = appState.learners.filter(hasPendingDoc).length;
+    const rows = appState.learners.filter((l) => {
+      if (appState.learnerFilter === 'PENDING_DOCS' && !hasPendingDoc(l)) return false;
+      if (q && !(l.fullName.toLowerCase().includes(q) || (l.phone || '').includes(q))) return false;
+      return true;
+    });
     return '' +
       '<div class="page-header">' +
-        '<div><h1>Learners</h1><p>Enrolled learners, course completion, skill assessments, and 7-stage licence progress.</p></div>' +
+        '<div><h1>Learners</h1><p>Enrolled learners, course completion, skill assessments, and document verification.</p></div>' +
         '<div class="toolbar">' +
           '<input class="search-input" placeholder="Search learners..." value="' + esc(appState.searchQuery) + '" oninput="appState.searchQuery=this.value;renderPage()" />' +
           '<button class="btn primary" onclick="openAddLearnerModal()">+ Add Learner</button>' +
         '</div>' +
       '</div>' +
+      '<div class="tabs-bar">' +
+        '<button class="tab-btn ' + (appState.learnerFilter !== 'PENDING_DOCS' ? 'active' : '') + '" onclick="appState.learnerFilter=\\'ALL\\';renderPage()">All Learners <span class="chip-count">' + appState.learners.length + '</span></button>' +
+        '<button class="tab-btn ' + (appState.learnerFilter === 'PENDING_DOCS' ? 'active' : '') + '" onclick="appState.learnerFilter=\\'PENDING_DOCS\\';renderPage()">Pending Docs <span class="chip-count">' + pendingDocsCount + '</span></button>' +
+      '</div>' +
       '<div class="card"><div class="table-wrap"><table><thead><tr>' +
-        '<th>Learner</th><th>Instructor</th><th>Course Progress</th><th>Licence Stage</th><th>Mock Readiness</th><th>Action</th>' +
+        '<th>Learner</th><th>Instructor</th><th>Course Progress</th><th>Licence Stage</th><th>Verification</th><th>Action</th>' +
       '</tr></thead><tbody>' +
       (rows.length ? rows.map((l) => {
         const inst = getInstructor(l.instructorId);
         const pct = Math.round((l.lessonsCompleted / Math.max(1, l.lessonsTotal)) * 100);
         const stageTone = l.licenceStage === 'COMPLETED' ? 'success' : l.licenceStage === 'WAITING_LL_PERIOD' ? 'warning' : 'info';
+        const pend = hasPendingDoc(l);
         return '<tr class="clickable" onclick="openDrawer(\\'LEARNER\\', \\'' + l.id + '\\')">' +
-          '<td><strong>' + esc(l.fullName) + '</strong><div class="sub tabular">' + esc(l.phone) + '</div></td>' +
+          '<td><strong>' + esc(l.fullName) + '</strong><div class="sub tabular">' + esc(l.phone) + (l.vehicleChoice ? ' • ' + fmtEnum(l.vehicleChoice) : '') + '</div></td>' +
           '<td>' + esc(inst ? inst.fullName : 'Unassigned') + '</td>' +
           '<td style="min-width:170px;">' +
             '<div style="display:flex;justify-content:space-between;font-size:0.76rem;margin-bottom:4px;"><span>' + l.lessonsCompleted + ' / ' + l.lessonsTotal + ' lessons</span><span class="tabular">' + pct + '%</span></div>' +
             '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
           '</td>' +
           '<td><span class="pill ' + stageTone + '">' + fmtEnum(l.licenceStage) + '</span></td>' +
-          '<td class="tabular"><strong>' + l.mockReadiness + '%</strong></td>' +
-          '<td><button class="btn btn-sm" onclick="event.stopPropagation();openDrawer(\\'LEARNER\\', \\'' + l.id + '\\')">View Profile</button></td>' +
+          '<td>' + (pend ? '<span class="pill warning">Pending Docs</span>' : '<span class="pill success">Verified</span>') + '</td>' +
+          '<td><button class="btn btn-sm" onclick="event.stopPropagation();openDrawer(\\'LEARNER\\', \\'' + l.id + '\\')">Verify / View</button></td>' +
         '</tr>';
-      }).join('') : '<tr><td colspan="6" class="empty-state">No learners added yet — add your first learner to get started.</td></tr>') +
+      }).join('') : '<tr><td colspan="6" class="empty-state">No learners match this filter.</td></tr>') +
       '</tbody></table></div></div>';
   }
 

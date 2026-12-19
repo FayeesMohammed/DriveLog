@@ -46,7 +46,9 @@ export const PORTAL_VIEWS_SCRIPT = `
     const myPay = batch ? batch.items.find((x) => x.instructorId === inst.id) : null;
     const unread = getUnreadCountForRole('INSTRUCTOR');
 
+    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
+      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>Welcome, ' + esc(inst.fullName) + '</h1><p>Today\\'s schedule, assigned learners, vehicle status, and earnings.</p></div>' +
         '<div class="toolbar">' +
@@ -81,7 +83,9 @@ export const PORTAL_VIEWS_SCRIPT = `
     const myBookings = appState.calView === 'LIST' || appState.calView === 'ALL'
       ? allMine
       : allMine.filter((b) => isIsoInIstPeriod(b.startAtUtc, appState.calView));
+    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
+      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>My Lesson Schedule</h1><p>All upcoming and completed sessions in Asia/Kolkata (IST).</p></div>' +
         '<div class="toolbar">' +
@@ -113,7 +117,9 @@ export const PORTAL_VIEWS_SCRIPT = `
   function renderInstructorLearners() {
     const instId = appState.activeInstructorId;
     const rows = appState.learners.filter((l) => l.instructorId === instId);
+    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
+      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>My Assigned Learners</h1><p>Track lesson progress, skill averages, licence stage, and mock test readiness.</p></div>' +
       '</div>' +
@@ -133,7 +139,9 @@ export const PORTAL_VIEWS_SCRIPT = `
   }
 
   function renderInstructorVehicles() {
+    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
+      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>Assigned Vehicles</h1><p>Inspect vehicle status, log fuel expenses, or report a breakdown immediately.</p></div>' +
       '</div>' +
@@ -207,7 +215,9 @@ export const PORTAL_VIEWS_SCRIPT = `
     const pct = stu.lessonsTotal > 0 ? Math.round((stu.lessonsCompleted / stu.lessonsTotal) * 100) : 0;
     const curIdx = Math.max(0, LICENCE_STAGES.findIndex((s) => s.key === stu.licenceStage));
 
+    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
+      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>Welcome, ' + esc(stu.fullName) + '</h1><p>Track your driving progress, upcoming lessons, RTO mock tests, and fee receipts.</p></div>' +
         '<div class="toolbar">' +
@@ -279,7 +289,9 @@ export const PORTAL_VIEWS_SCRIPT = `
     const myBookings = appState.calView === 'LIST' || appState.calView === 'ALL'
       ? allMine
       : allMine.filter((b) => isIsoInIstPeriod(b.startAtUtc, appState.calView));
+    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
+      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>My Bookings & Self-Book</h1><p>Book available driving slots in IST or manage upcoming lessons.</p></div>' +
         '<div class="toolbar">' +
@@ -375,7 +387,9 @@ export const PORTAL_VIEWS_SCRIPT = `
     const lang = mockQuizState.lang;
     const questions = mockQuizState.batch;
 
+    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
+      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>LL Study Hub & RTO Mock Test (' + questions.length + ' Questions)</h1><p>Interactive road sign guides and multilingual RTO mock test (English, Malayalam, Hindi).</p></div>' +
         '<div class="toolbar">' +
@@ -412,7 +426,10 @@ export const PORTAL_VIEWS_SCRIPT = `
       '<div class="card">' +
         '<div class="card-head">' +
           '<h2>Timed RTO Mock Test (' + (lang === 'ml' ? 'Malayalam' : lang === 'hi' ? 'Hindi' : 'English') + ')</h2>' +
-          '<button class="btn btn-sm" onclick="resetMockQuiz()">↻ Reset / Start New Test</button>' +
+          '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">' +
+            renderDriveFlowCarLoader({ mode: 'determinate', size: 'sm', surface: 'white', progress: Math.round((Object.keys(mockQuizState.answers).length / Math.max(1, questions.length)) * 100), label: Object.keys(mockQuizState.answers).length + ' / ' + questions.length + ' answered' }) +
+            '<button class="btn btn-sm" onclick="resetMockQuiz()">↻ Reset / Start New Test</button>' +
+          '</div>' +
         '</div>' +
         questions.map((q, qi) => {
           const loc = q[lang] || q.en;
@@ -455,7 +472,9 @@ export const PORTAL_VIEWS_SCRIPT = `
   function renderLearnerFinance() {
     const stu = getLearner(appState.activeLearnerId);
     const myInvoices = appState.invoices.filter((i) => i.learnerId === stu.id);
+    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
+      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>My Fees, Payments & Receipts</h1><p>View GST-compliant fee breakdowns, pay via GPay / UPI QR, and download receipts.</p></div>' +
       '</div>' +
@@ -492,9 +511,56 @@ export const PORTAL_VIEWS_SCRIPT = `
       '</div>';
   }
 
+  // ==================== LEARNER DOCUMENTS & PROFILE ====================
+  function renderLearnerDocumentsPage() {
+    const stu = getLearner(appState.activeLearnerId);
+    if (!stu) {
+      return '<div class="page-header"><div><h1>Documents & Verification</h1><p>Upload your verification documents for school office review.</p></div></div>' +
+        '<div class="card"><div class="empty-state">Learner profile not linked yet.</div></div>';
+    }
+    const docs = stu.documents || [];
+    return '' +
+      '<div class="page-header">' +
+        '<div><h1>Documents & Profile</h1><p>Upload ID/Address proof, Passport Photo, or existing licence documents for verification.</p></div>' +
+      '</div>' +
+      '<div class="card">' +
+        '<h2>Profile Summary</h2>' +
+        '<div class="grid-3">' +
+          '<div><div class="sub">Full Name</div><strong>' + esc(stu.fullName) + '</strong></div>' +
+          '<div><div class="sub">Training Choice</div><strong>' + fmtEnum(stu.vehicleChoice || 'CAR_ONLY') + '</strong></div>' +
+          '<div><div class="sub">Licence Status</div><strong>' + fmtEnum(stu.existingLicenceStatus || 'NONE') + '</strong></div>' +
+        '</div>' +
+        (stu.address ? '<div class="sub" style="margin-top:8px;">Address: ' + esc(stu.address) + '</div>' : '') +
+      '</div>' +
+      '<div class="card">' +
+        '<h2>Verification Documents</h2>' +
+        '<div style="display:flex;flex-direction:column;gap:12px;">' +
+          docs.map((d, idx) => {
+            const tone = d.status === 'VERIFIED' ? 'success' : d.status === 'REJECTED' ? 'danger' : 'warning';
+            const statusLabel = d.status === 'VERIFIED' ? 'Verified' : d.status === 'REJECTED' ? 'Rejected (Re-upload)' : 'Pending Verification';
+            return '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:12px;border:1px solid var(--border);border-radius:8px;">' +
+              '<div>' +
+                '<div style="display:flex;align-items:center;gap:8px;"><strong>' + esc(d.name) + '</strong><span class="pill ' + tone + '">' + statusLabel + '</span></div>' +
+                (d.rejectionReason ? '<div class="sub text-danger" style="margin-top:3px;">Reason: ' + esc(d.rejectionReason) + '</div>' : '') +
+                (d.fileName ? '<div class="sub" style="margin-top:2px;">File: ' + esc(d.fileName) + '</div>' : '<div class="sub" style="margin-top:2px;">No file uploaded yet</div>') +
+              '</div>' +
+              '<div style="display:flex;gap:8px;align-items:center;">' +
+                (d.dataUrl ? '<button class="btn btn-sm" onclick="previewLearnerDoc(\\'' + stu.id + '\\',' + idx + ')">Preview</button>' : '') +
+                '<label class="btn btn-sm primary" style="cursor:pointer;">' + (d.dataUrl ? 'Re-upload' : 'Upload File') +
+                  '<input type="file" accept="image/png,image/jpeg,application/pdf" style="display:none;" onchange="uploadLearnerDocumentFile(event, \\'' + stu.id + '\\',' + idx + ')" />' +
+                '</label>' +
+              '</div>' +
+            '</div>';
+          }).join('') +
+        '</div>' +
+      '</div>';
+  }
+
   // ==================== TEST GUIDE & DO'S / DON'TS ====================
   function renderTestGuidePage() {
+    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
+      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>Driving Test Guide & Do\\'s / Don\\'ts</h1><p>Everything you need to pass your official RTO Driving Licence practical test on the first attempt.</p></div>' +
         '<button class="btn primary" onclick="openAiCoach()">🤖 Ask AI Driving Coach</button>' +
@@ -557,7 +623,9 @@ export const PORTAL_VIEWS_SCRIPT = `
       '&waypoints=' + gps.pickupLat + ',' + gps.pickupLng +
       '&destination=' + gps.dropLat + ',' + gps.dropLng + '&travelmode=driving';
 
+    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
+      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>Google Maps Pickup & Drop Live Tracking</h1><p>Real-time Google Maps route from School → Learner Pickup → Drop Point (Asia/Kolkata).</p></div>' +
         '<div class="toolbar">' +
@@ -586,8 +654,13 @@ export const PORTAL_VIEWS_SCRIPT = `
         '</div>' +
         '<div id="gps-pin-hint" class="sub" style="margin-top:6px;"></div>' +
       '</div>' +
-      '<div class="card" style="padding:0;overflow:hidden;">' +
-        '<div id="leaflet-map" style="height:430px;width:100%;z-index:1;"></div>' +
+      '<div class="gps-map-frame">' +
+        '<div id="leaflet-map" style="height:440px;width:100%;z-index:1;"></div>' +
+        '<div class="gps-float-card">' +
+          '<div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.06em;color:#00e1ff;font-weight:600;margin-bottom:4px;">' + (gps.simRunning ? '● Live Route Active' : gps.useLiveGps ? '● Browser GPS' : '● Standby') + '</div>' +
+          '<div style="font-size:0.92rem;font-weight:600;margin-bottom:4px;">' + esc(gps.pickupLabel) + ' → ' + esc(gps.dropLabel) + '</div>' +
+          '<div class="tabular" style="font-size:0.78rem;color:#93A6AE;">ETA: <strong style="color:#E6ECEE;">' + (gps.simRunning ? etaMins + ' mins' : '—') + '</strong> • Remaining: <strong style="color:#E6ECEE;">' + distKm + ' km</strong></div>' +
+        '</div>' +
       '</div>';
   }
 
@@ -597,7 +670,9 @@ export const PORTAL_VIEWS_SCRIPT = `
     if (appState.notifFilter === 'UNREAD') rows = rows.filter((n) => n.readStatus === 'UNREAD');
     if (appState.notifFilter === 'URGENT') rows = rows.filter((n) => n.priority === 'URGENT');
 
+    const pendingDocs = (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length;
     return '' +
+      (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>Notification Inbox</h1><p>Real-time operational alerts, test updates, and payment confirmations.</p></div>' +
         '<div class="toolbar">' +

@@ -1,4 +1,5 @@
 import { DRIVEFLOW_STYLES } from './ui/styles.js';
+import { renderCarLoaderHtml, CLIENT_CAR_LOADER_SCRIPT } from './ui/car-loader.js';
 import { CLIENT_FORMATTERS_AND_DATA } from './ui/formatters.js';
 import { CLIENT_STORE_SCRIPT } from './ui/store.js';
 import { ADMIN_VIEWS_SCRIPT } from './ui/views-admin.js';
@@ -10,7 +11,7 @@ export function renderDriveFlowHtml() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DriveFlow — Driving School Management Platform</title>
+  <title>DriveLog — Driving School Management Platform</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
@@ -22,8 +23,8 @@ export function renderDriveFlowHtml() {
 
   <aside class="sidebar" id="sidebar" aria-label="Primary Navigation">
     <div class="brand">
-      <span class="brand-mark">DF</span>
-      <span class="brand-text">DriveFlow</span>
+      <span class="brand-mark">DL</span>
+      <span class="brand-text">DriveLog</span>
     </div>
     <div class="school-pill">
       <div class="school-pill-body">
@@ -33,40 +34,125 @@ export function renderDriveFlowHtml() {
       </div>
     </div>
     <nav class="nav-scroll" id="sidebar-nav"></nav>
-    <div class="school-pill" id="demo-reset-wrap" style="margin-top:auto;">
+    <div class="sidebar-user-card">
+      <span class="sidebar-user-avatar" id="sidebar-user-avatar">DL</span>
+      <div class="sidebar-user-meta">
+        <div class="sidebar-user-name" id="sidebar-user-name">Signed Out</div>
+        <div class="sidebar-user-role" id="sidebar-user-role">Portal</div>
+      </div>
+    </div>
+    <div class="school-pill" id="demo-reset-wrap">
       <div class="school-pill-body" style="display:flex;justify-content:space-between;align-items:center;">
-        <span>Demo Workspace</span>
-        <button class="btn btn-sm" style="height:24px;font-size:0.7rem;background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.14);color:#e2e8f0;" onclick="resetDemoData()">Reset</button>
+        <span>Workspace Data</span>
+        <button class="btn btn-sm" style="height:24px;font-size:0.7rem;background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.12);color:#E4E7EC;" onclick="resetDemoData()">Reset</button>
       </div>
     </div>
   </aside>
 
-  <!-- Secure 4-Portal Login Screen -->
-  <div class="auth-screen" id="auth-screen" role="dialog" aria-modal="true" aria-label="DriveFlow Portal Login">
+  <!-- Unified Seamless Log In / Sign Up Screen -->
+  <div class="auth-screen" id="auth-screen" role="dialog" aria-modal="true" aria-label="DriveLog Authentication">
+    <div class="auth-hero-seamless">
+      <div class="auth-wordmark">
+        <span class="brand-mark" style="background:var(--nav-bg);color:var(--cyan-highlight);">DL</span>
+        <span>DriveLog</span>
+      </div>
+      ${renderCarLoaderHtml({ size: 'lg', surface: 'alabaster', label: '' })}
+    </div>
+
     <div class="auth-card">
-      <div class="brand" style="color:var(--text);padding:0;">
-        <span class="brand-mark">DF</span>
-        <span>DriveFlow</span>
+      <div class="auth-mode-tabs" id="auth-mode-tabs">
+        <button type="button" class="portal-tab-btn active" data-mode="login" onclick="switchAuthMode('login')">Log In</button>
+        <button type="button" class="portal-tab-btn" data-mode="signup" onclick="switchAuthMode('signup')">Sign Up</button>
       </div>
-      <div class="sub" style="margin-top:4px;">Sign in to your Apex Driving Academy portal</div>
-      <div class="portal-tabs">
-        <button type="button" class="portal-tab-btn active" data-portal="admin" onclick="selectAuthPortal('admin')">Admin</button>
-        <button type="button" class="portal-tab-btn" data-portal="office" onclick="selectAuthPortal('office')">Office</button>
-        <button type="button" class="portal-tab-btn" data-portal="instructor" onclick="selectAuthPortal('instructor')">Instructor</button>
-        <button type="button" class="portal-tab-btn" data-portal="learner" onclick="selectAuthPortal('learner')">Learner</button>
-      </div>
-      <form onsubmit="submitLogin(event)">
+
+      <!-- MODE 1: Log In (Auto-Detect Role & Redirect) -->
+      <form id="auth-login-form" onsubmit="submitLogin(event)">
         <div class="form-group">
           <label for="auth-username">Username *</label>
           <input class="text-input" id="auth-username" required autocomplete="username" placeholder="Enter username" />
         </div>
         <div class="form-group">
           <label for="auth-password">Password *</label>
-          <input class="text-input" id="auth-password" type="password" required autocomplete="current-password" placeholder="Enter password" />
+          <div class="pw-wrap">
+            <input class="text-input" id="auth-password" type="password" required autocomplete="current-password" placeholder="Enter password" />
+            <button type="button" class="pw-eye-btn" id="auth-pw-eye" onclick="togglePasswordVisibility('auth-password', 'auth-pw-eye')" aria-label="Show or hide password">👁</button>
+          </div>
         </div>
-        <div id="auth-error" class="form-error" style="margin-bottom:8px;"></div>
-        <button type="submit" class="btn primary" style="width:100%;">Sign In to Portal</button>
+        <div id="auth-error" class="form-error" style="margin-bottom:10px;"></div>
+        <button type="submit" class="btn primary" style="width:100%;height:40px;">Sign In</button>
       </form>
+
+      <!-- MODE 2: Sign Up (Learners Only) -->
+      <form id="auth-signup-form" style="display:none;" onsubmit="submitLearnerSignup(event)">
+        <div class="sub" style="margin-bottom:14px;">Learner registration — Instructors are added by the school office.</div>
+        <div class="form-group">
+          <label for="su-name">Full Name *</label>
+          <input class="text-input" id="su-name" required placeholder="e.g. Aarav Menon" />
+        </div>
+        <div class="form-group">
+          <label for="su-address">Address *</label>
+          <textarea class="textarea-input" id="su-address" required rows="2" placeholder="House/Flat No, Street, City, PIN"></textarea>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="su-phone">Phone Number (10-digit) *</label>
+            <input class="text-input tabular" id="su-phone" required placeholder="9876543210" />
+          </div>
+          <div class="form-group">
+            <label for="su-email">Gmail / Email Address *</label>
+            <input class="text-input" id="su-email" type="email" required placeholder="name@gmail.com" />
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="su-user">Username *</label>
+            <input class="text-input" id="su-user" required minlength="3" placeholder="Choose username" />
+          </div>
+          <div class="form-group">
+            <label for="su-pass">Password *</label>
+            <div class="pw-wrap">
+              <input class="text-input" id="su-pass" type="password" required minlength="3" placeholder="Create password" />
+              <button type="button" class="pw-eye-btn" id="su-pw-eye" onclick="togglePasswordVisibility('su-pass', 'su-pw-eye')" aria-label="Show or hide password">👁</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="su-vehicle">Vehicle / Training Choice *</label>
+            <select class="select-input" id="su-vehicle" required>
+              <option value="SCOOTER_ONLY">Scooter / Two-Wheeler Only</option>
+              <option value="CAR_ONLY" selected>Car Only (LMV)</option>
+              <option value="BOTH_CAR_SCOOTER">Both (Car + Scooter / Two-Wheeler)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="su-lic-status">Current Licence Status *</label>
+            <select class="select-input" id="su-lic-status" required onchange="onSignupLicenceStatusChange()">
+              <option value="NONE">No Learner's Licence (New Applicant)</option>
+              <option value="HAS_LL">Already Have a Learner's Licence (LL)</option>
+              <option value="EXPIRED_DL">Expired Licence (Renewal)</option>
+            </select>
+          </div>
+        </div>
+        <div id="su-ll-fields" style="display:none;">
+          <div class="form-grid">
+            <div class="form-group"><label for="su-ll-num">LL Number *</label><input class="text-input tabular" id="su-ll-num" placeholder="KA01-LL-2026-0001" /></div>
+            <div class="form-group"><label for="su-ll-issue">LL Issue Date</label><input class="text-input" id="su-ll-issue" type="date" /></div>
+          </div>
+          <div class="form-group"><label for="su-ll-exp">LL Expiry Date</label><input class="text-input" id="su-ll-exp" type="date" /></div>
+        </div>
+        <div id="su-dl-fields" style="display:none;">
+          <div class="form-grid">
+            <div class="form-group"><label for="su-dl-num">Expired DL Number *</label><input class="text-input tabular" id="su-dl-num" placeholder="KA01-DL-2016-0001" /></div>
+            <div class="form-group"><label for="su-dl-exp">DL Expiry Date</label><input class="text-input" id="su-dl-exp" type="date" /></div>
+          </div>
+        </div>
+        <div id="su-error" class="form-error" style="margin-bottom:10px;"></div>
+        <button type="submit" class="btn primary" style="width:100%;height:40px;">Create Learner Account</button>
+      </form>
+
+      <!-- Post-Signup Document Upload Step -->
+      <div id="auth-docs-step" style="display:none;"></div>
     </div>
   </div>
 
@@ -74,7 +160,7 @@ export function renderDriveFlowHtml() {
     <header class="topbar">
       <div class="topbar-left">
         <button class="btn" id="nav-toggle" aria-label="Toggle navigation" onclick="handleNavToggle()">☰</button>
-        <div class="breadcrumbs" id="breadcrumbs"><span>DriveFlow</span> / <strong>Executive Overview</strong></div>
+        <div class="breadcrumbs" id="breadcrumbs"><span>DriveLog</span> / <strong>Executive Overview</strong></div>
       </div>
       <div class="topbar-right">
         <button type="button" class="cmd-trigger" onclick="openCommandPalette()" aria-label="Open global command palette">
@@ -112,7 +198,7 @@ export function renderDriveFlowHtml() {
     </header>
 
     <div class="content" id="main-content">
-      <div class="empty-state">Loading DriveFlow workspace...</div>
+      <div class="empty-state">${renderCarLoaderHtml({ size: 'lg', surface: 'alabaster', label: 'Loading DriveLog workspace…' })}</div>
     </div>
   </main>
 
@@ -158,7 +244,7 @@ export function renderDriveFlowHtml() {
   <button type="button" class="ai-fab" id="ai-coach-fab" style="display:none;" onclick="toggleAiCoach()">🤖 AI Driving Coach</button>
   <div class="ai-chat-panel" id="ai-chat-panel" role="dialog" aria-label="AI Driving Coach">
     <div class="ai-chat-head">
-      <div><strong>DriveFlow AI Driving Coach</strong><div style="font-size:0.72rem;opacity:0.8;">Indian RTO & Practical Driving Mentor</div></div>
+      <div><strong>DriveLog AI Driving Coach</strong><div style="font-size:0.72rem;opacity:0.8;">Indian RTO & Practical Driving Mentor</div></div>
       <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.12);border-color:transparent;color:#fff;" onclick="toggleAiCoach()">✕</button>
     </div>
     <div class="ai-chat-body" id="ai-chat-body"></div>
@@ -176,6 +262,7 @@ export function renderDriveFlowHtml() {
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script>
     ${CLIENT_FORMATTERS_AND_DATA}
+    ${CLIENT_CAR_LOADER_SCRIPT}
     ${CLIENT_STORE_SCRIPT}
     ${ADMIN_VIEWS_SCRIPT}
     ${PORTAL_VIEWS_SCRIPT}
