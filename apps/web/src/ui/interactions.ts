@@ -2226,9 +2226,15 @@ export const INTERACTIONS_SCRIPT = `
 
   async function logoutUser() {
     cleanupLeafletMap();
-    if (gpsSimTimer) { clearInterval(gpsSimTimer); gpsSimTimer = null; }
+    if (typeof stopDeviceGpsWatch === 'function') stopDeviceGpsWatch();
     await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     window.__authUser = null;
+    window.__trackingSession = null;
+    window.__allSchools = [];
+    const pwEl = document.getElementById('auth-password');
+    if (pwEl) pwEl.value = '';
+    const errEl = document.getElementById('auth-error');
+    if (errEl) errEl.textContent = '';
     updateSchoolBrandingUI();
     switchAuthMode('login');
     document.getElementById('auth-screen').classList.remove('hidden');
