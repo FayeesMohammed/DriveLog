@@ -1,5 +1,15 @@
 export const CLIENT_STORE_SCRIPT = `
-  const STORAGE_KEY = 'driveflow_saas_state_v4';
+  const STORAGE_KEY = 'drivelog_saas_state_v5';
+  function getStorageKey() {
+    const sid = (typeof window !== 'undefined' && window.__authUser && window.__authUser.school_id) ? window.__authUser.school_id : 'default';
+    return STORAGE_KEY + '_' + sid;
+  }
+  function getActiveSchoolName() {
+    if (typeof window !== 'undefined' && window.__authUser && window.__authUser.school_name) {
+      return window.__authUser.school_name;
+    }
+    return 'DriveLog';
+  }
 
   const DEFAULT_APP_STATE = {
     role: 'ADMIN',
@@ -25,7 +35,7 @@ export const CLIENT_STORE_SCRIPT = `
     ],
     upiSettings: {
       upiId: '',
-      accountHolder: 'Apex Driving Academy',
+      accountHolder: 'DriveLog',
       instructions: 'Pay exact invoice amount via GPay, PhonePe, or Paytm. Enter your 12-digit UTR / Reference ID and upload the screenshot for verification.',
       qrDataUrl: '',
     },
@@ -136,6 +146,19 @@ export const CLIENT_STORE_SCRIPT = `
 
   async function hydrateFromServer() {
     if (typeof window === 'undefined' || !window.__authUser) return;
+    const saved = localStorage.getItem(getStorageKey());
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        for (const k of SHARED_DATA_KEYS) {
+          if (parsed[k] !== undefined) appState[k] = parsed[k];
+        }
+      } catch (e) {}
+    } else {
+      for (const k of SHARED_DATA_KEYS) {
+        appState[k] = JSON.parse(JSON.stringify(DEFAULT_APP_STATE[k]));
+      }
+    }
     try {
       const res = await fetch('/api/app-state');
       if (!res.ok) return;
@@ -154,7 +177,7 @@ export const CLIENT_STORE_SCRIPT = `
 
   function saveState(skipServerSync) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      localStorage.setItem(getStorageKey(), JSON.stringify(appState));
     } catch (e) {}
     if (!skipServerSync && typeof window !== 'undefined' && window.__authUser) {
       if (serverSyncTimer) clearTimeout(serverSyncTimer);
@@ -163,7 +186,7 @@ export const CLIENT_STORE_SCRIPT = `
   }
 
   function resetDemoData() {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(getStorageKey());
     appState = JSON.parse(JSON.stringify(DEFAULT_APP_STATE));
     saveState();
     toast('Workspace cleared to clean initial state', 'success');

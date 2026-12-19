@@ -617,6 +617,41 @@ export const DRIVEFLOW_STYLES = `
     width: 100%; max-width: 520px; background: var(--surface);
     border: 1px solid var(--border); border-radius: var(--radius-lg);
     padding: 28px; box-shadow: var(--shadow-sm);
+    transition: max-width var(--transition);
+  }
+  .auth-card.wide { max-width: 620px; }
+  .signup-choice-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px;
+  }
+  .signup-choice-btn {
+    border: 1px solid var(--border); background: var(--surface-muted); border-radius: var(--radius-md);
+    padding: 12px 14px; text-align: left; cursor: pointer; transition: all var(--transition);
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .signup-choice-btn:hover { border-color: var(--primary); background: var(--surface); }
+  .signup-choice-btn.active {
+    border-color: var(--primary); background: var(--primary-soft);
+    box-shadow: 0 0 0 1px var(--primary);
+  }
+  .signup-choice-btn strong { font-size: 0.86rem; color: var(--text); }
+  .signup-choice-btn span { font-size: 0.75rem; color: var(--text-secondary); }
+  .school-select-list {
+    display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; margin-top: 8px;
+  }
+  .school-select-card {
+    border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-md);
+    padding: 10px 12px; cursor: pointer; text-align: left; width: 100%;
+    transition: all var(--transition); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  }
+  .school-select-card:hover { border-color: var(--primary); }
+  .school-select-card.selected {
+    border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 1px var(--primary);
+  }
+  .topbar-school-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+    border-radius: 999px; background: var(--primary-soft); border: 1px solid rgba(14,138,126,0.25);
+    color: var(--primary); font-size: 0.76rem; font-weight: 600; max-width: 220px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .auth-mode-tabs {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;

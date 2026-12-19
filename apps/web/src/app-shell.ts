@@ -30,7 +30,7 @@ export function renderDriveFlowHtml(): string {
     <div class="school-pill">
       <div class="school-pill-body">
         <span class="portal-tag" id="portal-tag">ADMIN / OWNER PORTAL</span>
-        <strong>Apex Driving Academy</strong>
+        <strong id="sidebar-school-name">DriveLog</strong>
         <span>HQ Branch • Asia/Kolkata (IST)</span>
       </div>
     </div>
@@ -60,14 +60,19 @@ export function renderDriveFlowHtml(): string {
       ${renderCarLoaderHtml({ size: 'lg', surface: 'alabaster', label: '' })}
     </div>
 
-    <div class="auth-card">
+    <div class="auth-card" id="auth-card">
       <div class="auth-mode-tabs" id="auth-mode-tabs">
         <button type="button" class="portal-tab-btn active" data-mode="login" onclick="switchAuthMode('login')">Log In</button>
         <button type="button" class="portal-tab-btn" data-mode="signup" onclick="switchAuthMode('signup')">Sign Up</button>
       </div>
 
-      <!-- MODE 1: Log In (Auto-Detect Role & Redirect) -->
+      <!-- MODE 1: Log In (School Name + Username + Password, Auto-Detect Role) -->
       <form id="auth-login-form" onsubmit="submitLogin(event)">
+        <div class="form-group">
+          <label for="auth-school">Driving School Name *</label>
+          <input class="text-input" id="auth-school" list="auth-school-datalist" required autocomplete="organization" placeholder="Enter your driving school name" />
+          <datalist id="auth-school-datalist"></datalist>
+        </div>
         <div class="form-group">
           <label for="auth-username">Username *</label>
           <input class="text-input" id="auth-username" required autocomplete="username" placeholder="Enter username" />
@@ -83,9 +88,40 @@ export function renderDriveFlowHtml(): string {
         <button type="submit" class="btn primary" style="width:100%;height:40px;">Sign In</button>
       </form>
 
-      <!-- MODE 2: Sign Up (Learners Only) -->
+      <!-- MODE 2: Sign Up Choice (Learner OR New Driving School) -->
+      <div id="signup-choice-wrap" style="display:none;">
+        <div class="signup-choice-grid">
+          <button type="button" class="signup-choice-btn active" data-signup-type="learner" onclick="switchSignupType('learner')">
+            <strong>I am a Learner</strong>
+            <span>Enroll &amp; select a nearby driving school</span>
+          </button>
+          <button type="button" class="signup-choice-btn" data-signup-type="school" onclick="switchSignupType('school')">
+            <strong>Register a New Driving School</strong>
+            <span>Onboard your school &amp; admin portal</span>
+          </button>
+        </div>
+        <div class="sub" style="margin-bottom:14px;">Instructors are added by their driving school.</div>
+      </div>
+
+      <!-- Path 2A: Learner Sign Up -->
       <form id="auth-signup-form" style="display:none;" onsubmit="submitLearnerSignup(event)">
-        <div class="sub" style="margin-bottom:14px;">Learner registration — Instructors are added by the school office.</div>
+        <div style="background:var(--surface-muted);border:1px solid var(--border);border-radius:var(--radius-md);padding:12px;margin-bottom:14px;">
+          <div style="font-size:0.84rem;font-weight:600;color:var(--text);margin-bottom:8px;">1. Select Your Driving School *</div>
+          <div class="form-grid">
+            <div class="form-group" style="margin-bottom:6px;">
+              <label for="su-state">State / UT *</label>
+              <select class="select-input" id="su-state" required onchange="loadNearbySchoolsForSignup()"></select>
+            </div>
+            <div class="form-group" style="margin-bottom:6px;">
+              <label for="su-area">City / Area / Pincode</label>
+              <input class="text-input" id="su-area" placeholder="e.g. Indiranagar or 560038" oninput="loadNearbySchoolsForSignup()" />
+            </div>
+          </div>
+          <input type="hidden" id="su-school-id" />
+          <div id="su-school-hint" class="sub" style="margin-top:4px;"></div>
+          <div id="su-school-list" class="school-select-list"></div>
+        </div>
+
         <div class="form-group">
           <label for="su-name">Full Name *</label>
           <input class="text-input" id="su-name" required placeholder="e.g. Aarav Menon" />
@@ -152,6 +188,70 @@ export function renderDriveFlowHtml(): string {
         <button type="submit" class="btn primary" style="width:100%;height:40px;">Create Learner Account</button>
       </form>
 
+      <!-- Path 2B: Register a New Driving School -->
+      <form id="auth-school-signup-form" style="display:none;" onsubmit="submitSchoolSignup(event)">
+        <div style="font-size:0.84rem;font-weight:600;color:var(--text);margin-bottom:8px;">1. Driving School Details</div>
+        <div class="form-grid">
+          <div class="form-group"><label for="sc-name">Driving School Name *</label><input class="text-input" id="sc-name" required placeholder="e.g. Horizon Motor Driving School" /></div>
+          <div class="form-group"><label for="sc-owner">Owner Full Name *</label><input class="text-input" id="sc-owner" required placeholder="Owner full name" /></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label for="sc-phone">Official Phone *</label><input class="text-input tabular" id="sc-phone" required placeholder="9876543210" /></div>
+          <div class="form-group"><label for="sc-email">Official Email / Gmail *</label><input class="text-input" id="sc-email" type="email" required placeholder="school@gmail.com" /></div>
+        </div>
+        <div class="form-group"><label for="sc-address">Full Street Address *</label><textarea class="textarea-input" id="sc-address" required rows="2" placeholder="Building, Street, Landmark"></textarea></div>
+        <div class="form-grid">
+          <div class="form-group"><label for="sc-area">City / Area / Locality *</label><input class="text-input" id="sc-area" required placeholder="e.g. Koramangala" /></div>
+          <div class="form-group"><label for="sc-district">District *</label><input class="text-input" id="sc-district" required placeholder="e.g. Bengaluru Urban" /></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label for="sc-state">State / UT *</label><select class="select-input" id="sc-state" required></select></div>
+          <div class="form-group"><label for="sc-pincode">Pincode *</label><input class="text-input tabular" id="sc-pincode" required placeholder="560034" /></div>
+        </div>
+
+        <div style="font-size:0.84rem;font-weight:600;color:var(--text);margin:12px 0 8px;">2. Credibility &amp; Verification Documents</div>
+        <div class="form-grid">
+          <div class="form-group"><label for="sc-rto-no">RTO Driving School Licence / Form 11 No. *</label><input class="text-input tabular" id="sc-rto-no" required placeholder="e.g. KA-01-MDS-2026-102" /></div>
+          <div class="form-group"><label for="sc-gstin">GSTIN / Business Reg. (Optional)</label><input class="text-input tabular" id="sc-gstin" placeholder="29ABCDE1234F1Z5" /></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label for="sc-doc-rto">RTO Licence / Form 11 Copy *</label><input class="text-input" id="sc-doc-rto" type="file" required accept=".pdf,.jpg,.jpeg,.png,image/*" /></div>
+          <div class="form-group"><label for="sc-doc-owner-id">Owner ID Proof (Aadhaar/PAN) *</label><input class="text-input" id="sc-doc-owner-id" type="file" required accept=".pdf,.jpg,.jpeg,.png,image/*" /></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label for="sc-doc-address">School Address / Trade Proof *</label><input class="text-input" id="sc-doc-address" type="file" required accept=".pdf,.jpg,.jpeg,.png,image/*" /></div>
+          <div class="form-group"><label for="sc-doc-gst">GST / Registration Copy (Optional)</label><input class="text-input" id="sc-doc-gst" type="file" accept=".pdf,.jpg,.jpeg,.png,image/*" /></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label for="sc-doc-rc">Dual-Control Fleet RC Sample (Optional)</label><input class="text-input" id="sc-doc-rc" type="file" accept=".pdf,.jpg,.jpeg,.png,image/*" /></div>
+          <div class="form-group"><label for="sc-doc-logo">School Logo (Optional)</label><input class="text-input" id="sc-doc-logo" type="file" accept=".jpg,.jpeg,.png,image/*" /></div>
+        </div>
+
+        <div style="font-size:0.84rem;font-weight:600;color:var(--text);margin:12px 0 8px;">3. Admin &amp; Office Login Credentials</div>
+        <div class="form-grid">
+          <div class="form-group"><label for="sc-admin-user">Admin Username *</label><input class="text-input" id="sc-admin-user" required minlength="3" placeholder="e.g. horizon_admin" /></div>
+          <div class="form-group">
+            <label for="sc-admin-pass">Admin Password *</label>
+            <div class="pw-wrap">
+              <input class="text-input" id="sc-admin-pass" type="password" required minlength="3" placeholder="Create admin password" />
+              <button type="button" class="pw-eye-btn" id="sc-admin-eye" onclick="togglePasswordVisibility('sc-admin-pass', 'sc-admin-eye')" aria-label="Show or hide password">👁</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label for="sc-office-user">Office Username (Optional)</label><input class="text-input" id="sc-office-user" placeholder="e.g. horizon_office" /></div>
+          <div class="form-group">
+            <label for="sc-office-pass">Office Password (Optional)</label>
+            <div class="pw-wrap">
+              <input class="text-input" id="sc-office-pass" type="password" placeholder="Optional office password" />
+              <button type="button" class="pw-eye-btn" id="sc-office-eye" onclick="togglePasswordVisibility('sc-office-pass', 'sc-office-eye')" aria-label="Show or hide password">👁</button>
+            </div>
+          </div>
+        </div>
+        <div id="sc-error" class="form-error" style="margin-bottom:10px;"></div>
+        <button type="submit" class="btn primary" style="width:100%;height:40px;">Register Driving School &amp; Open Admin Portal</button>
+      </form>
+
       <!-- Post-Signup Document Upload Step -->
       <div id="auth-docs-step" style="display:none;"></div>
     </div>
@@ -170,6 +270,8 @@ export function renderDriveFlowHtml(): string {
         </button>
 
         <button type="button" class="btn btn-sm danger" id="sos-topbar-btn" style="display:none;" onclick="openSosModal()">🛡️ SOS Emergency</button>
+
+        <span class="topbar-school-pill" id="topbar-school-name" title="Active Driving School">DriveLog</span>
 
         <div class="role-pill-wrap">
           <span class="role-avatar" id="role-avatar">AD</span>

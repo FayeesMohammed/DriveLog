@@ -41,7 +41,7 @@ export const CAR_LOADER_STYLES = `
 
   @keyframes roadScroll {
     0% { stroke-dashoffset: 0; }
-    100% { stroke-dashoffset: -28; }
+    100% { stroke-dashoffset: 36; }
   }
   @keyframes suspension {
     0%, 100% { transform: translateY(0px); }
@@ -87,7 +87,7 @@ export function renderCarLoaderHtml(opts = {}) {
     <svg viewBox="0 0 320 108" width="${widthPx}" height="${heightPx}" fill="none" xmlns="http://www.w3.org/2000/svg">
       <!-- Base Road -->
       <line x1="12" y1="90" x2="308" y2="90" stroke="${roadStroke}" stroke-width="2.5" stroke-linecap="round"/>
-      <line x1="16" y1="96" x2="304" y2="96" stroke="${roadStroke}" stroke-width="1.5" stroke-dasharray="10 18" stroke-linecap="round" class="df-road-dash"/>
+      <line x1="16" y1="96" x2="304" y2="96" stroke="${roadStroke}" stroke-width="1.5" stroke-dasharray="12 24" stroke-linecap="round" class="df-road-dash"/>
       ${mode === 'determinate' ? `<line x1="12" y1="90" x2="${12 + activeRoadWidth}" y2="90" stroke="${accentStroke}" stroke-width="3" stroke-linecap="round"/>` : ''}
 
       <!-- Car Group -->
@@ -156,7 +156,7 @@ export const CLIENT_CAR_LOADER_SCRIPT = `
     return '<div class="df-car-loader surface-' + surface + '" role="status" aria-live="polite" aria-label="' + esc(o.label || 'Loading') + '">' +
       '<svg viewBox="0 0 320 108" width="' + widthPx + '" height="' + heightPx + '" fill="none" xmlns="http://www.w3.org/2000/svg">' +
         '<line x1="12" y1="90" x2="308" y2="90" stroke="' + roadStroke + '" stroke-width="2.5" stroke-linecap="round"/>' +
-        '<line x1="16" y1="96" x2="304" y2="96" stroke="' + roadStroke + '" stroke-width="1.5" stroke-dasharray="10 18" stroke-linecap="round" class="df-road-dash"/>' +
+        '<line x1="16" y1="96" x2="304" y2="96" stroke="' + roadStroke + '" stroke-width="1.5" stroke-dasharray="12 24" stroke-linecap="round" class="df-road-dash"/>' +
         (mode === 'determinate' ? '<line x1="12" y1="90" x2="' + (12 + activeRoadWidth) + '" y2="90" stroke="' + accentStroke + '" stroke-width="3" stroke-linecap="round"/>' : '') +
         '<g transform="translate(' + carOffset + ', 0)" class="' + (mode === 'indeterminate' ? 'df-car-cruise' : '') + '">' +
           '<line x1="-22" y1="54" x2="-6" y2="54" stroke="' + accentStroke + '" stroke-width="2" stroke-linecap="round" class="df-wind-1"/>' +

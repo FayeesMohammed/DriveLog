@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import {
+  DEFAULT_SCHOOL_ID,
   getSupabaseConfig,
   loadEnvLocal,
   PersistentAuthStore,
@@ -291,7 +292,7 @@ async function bootstrapDemo() {
 
   await finance.configureTaxProfile(adminCtx, {
     taxRegime: TaxRegime.GST_IN,
-    legalName: 'Apex Driving Academy Pvt Ltd',
+    legalName: 'DriveLog Academy Pvt Ltd',
     gstin: '29ABCDE1234F1Z5',
     pan: 'ABCDE1234F',
     stateCode: 'KA',
@@ -846,13 +847,22 @@ async function replaySavedActions(appState) {
 }
 
 const UI_STATE_FILE = path.resolve(process.cwd(), '.data', 'driveflow-ui-state.json');
-let persistedUiState = null;
+const persistedUiStateBySchool = new Map();
 
-async function loadPersistedUiState() {
+function getUiStateFileForSchool(schoolId) {
+  const sid = String(schoolId || DEFAULT_SCHOOL_ID).replace(/[^a-zA-Z0-9_-]/g, '');
+  if (sid === DEFAULT_SCHOOL_ID) return UI_STATE_FILE;
+  return path.resolve(process.cwd(), '.data', `driveflow-ui-state-${sid}.json`);
+}
+
+async function loadPersistedUiState(schoolId = DEFAULT_SCHOOL_ID) {
+  const sid = schoolId || DEFAULT_SCHOOL_ID;
+  if (persistedUiStateBySchool.has(sid)) return persistedUiStateBySchool.get(sid);
+  const stateKey = sid === DEFAULT_SCHOOL_ID ? 'ui_state' : `ui_state:${sid}`;
   const cfg = getSupabaseConfig();
   if (cfg) {
     try {
-      const resp = await fetch(`${cfg.url}/rest/v1/driveflow_app_state?id=eq.ui_state&select=state_json`, {
+      const resp = await fetch(`${cfg.url}/rest/v1/driveflow_app_state?id=eq.${encodeURIComponent(stateKey)}&select=state_json`, {
         headers: {
           apikey: cfg.key,
           Authorization: `Bearer ${cfg.key}`,
@@ -862,6 +872,7 @@ async function loadPersistedUiState() {
         const rows = await resp.json();
         const st = rows?.[0]?.state_json;
         if (st && typeof st === 'object' && !Array.isArray(st) && Object.keys(st).length > 0) {
+          persistedUiStateBySchool.set(sid, st);
           return st;
         }
       } else {
@@ -871,23 +882,30 @@ async function loadPersistedUiState() {
       console.warn('[ui-state] Supabase load error:', err instanceof Error ? err.message : String(err));
     }
   }
-  if (fs.existsSync(UI_STATE_FILE)) {
+  const filePath = getUiStateFileForSchool(sid);
+  if (fs.existsSync(filePath)) {
     try {
-      const parsed = JSON.parse(fs.readFileSync(UI_STATE_FILE, 'utf8'));
-      if (parsed && typeof parsed === 'object') return parsed;
+      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      if (parsed && typeof parsed === 'object') {
+        persistedUiStateBySchool.set(sid, parsed);
+        return parsed;
+      }
     } catch {}
   }
   return null;
 }
 
-async function savePersistedUiState(nextState) {
-  persistedUiState = nextState;
-  const dataDir = path.dirname(UI_STATE_FILE);
+async function savePersistedUiState(nextState, schoolId = DEFAULT_SCHOOL_ID) {
+  const sid = schoolId || DEFAULT_SCHOOL_ID;
+  persistedUiStateBySchool.set(sid, nextState);
+  const filePath = getUiStateFileForSchool(sid);
+  const dataDir = path.dirname(filePath);
   if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
-  fs.writeFileSync(UI_STATE_FILE, JSON.stringify(nextState, null, 2), 'utf8');
+  fs.writeFileSync(filePath, JSON.stringify(nextState, null, 2), 'utf8');
 
   const cfg = getSupabaseConfig();
   if (!cfg) return;
+  const stateKey = sid === DEFAULT_SCHOOL_ID ? 'ui_state' : `ui_state:${sid}`;
   try {
     const resp = await fetch(`${cfg.url}/rest/v1/driveflow_app_state?on_conflict=id`, {
       method: 'POST',
@@ -898,7 +916,8 @@ async function savePersistedUiState(nextState) {
         Prefer: 'resolution=merge-duplicates',
       },
       body: JSON.stringify({
-        id: 'ui_state',
+        id: stateKey,
+        school_id: sid,
         state_json: nextState,
         updated_at: new Date().toISOString(),
       }),
@@ -914,7 +933,7 @@ async function savePersistedUiState(nextState) {
 await authStore.loadFromSupabase();
 const state = await bootstrapDemo();
 await replaySavedActions(state);
-persistedUiState = await loadPersistedUiState();
+await loadPersistedUiState(DEFAULT_SCHOOL_ID);
 const html = renderDriveFlowHtml();
 const port = Number(process.env.PORT || 3000);
 
@@ -935,9 +954,30 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'GET' && url.pathname === '/api/schools') {
+      const stateFilter = url.searchParams.get('state') || '';
+      const areaFilter = url.searchParams.get('area') || '';
+      const result = authStore.listSchools({ state: stateFilter, area: areaFilter });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(result));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/schools/register') {
+      const body = await readJsonBody(req);
+      const { school, user } = authStore.registerSchool(body);
+      const cookie = signSessionCookie(user);
+      res.writeHead(201, {
+        'Content-Type': 'application/json',
+        'Set-Cookie': `df_session=${cookie}; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800`,
+      });
+      res.end(JSON.stringify({ school, user }));
+      return;
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/auth/login') {
       const body = await readJsonBody(req);
-      const result = authStore.authenticate(body.username, body.password, body.portal);
+      const result = authStore.authenticate(body.username, body.password, body.portal, body.schoolName);
       if (!result.ok) {
         res.writeHead(401, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: result.error }));
@@ -960,6 +1000,7 @@ const server = http.createServer(async (req, res) => {
         full_name: body.full_name,
         phone: body.phone,
         email: body.email,
+        school_id: body.school_id,
       });
       const cookie = signSessionCookie(user);
       res.writeHead(201, {
@@ -985,8 +1026,13 @@ const server = http.createServer(async (req, res) => {
         res.end(JSON.stringify({ error: 'Forbidden: Admin or Office access required' }));
         return;
       }
+      const sid = sessionUser.school_id || DEFAULT_SCHOOL_ID;
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ users: authStore.users.map((u) => authStore.sanitize(u)) }));
+      res.end(JSON.stringify({
+        users: authStore.users
+          .filter((u) => (u.school_id || DEFAULT_SCHOOL_ID) === sid)
+          .map((u) => authStore.sanitize(u)),
+      }));
       return;
     }
 
@@ -997,7 +1043,10 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const body = await readJsonBody(req);
-      const user = authStore.provisionUser(body);
+      const user = authStore.provisionUser({
+        ...body,
+        school_id: sessionUser.school_id || DEFAULT_SCHOOL_ID,
+      });
       res.writeHead(201, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ user }));
       return;
@@ -1138,11 +1187,10 @@ const server = http.createServer(async (req, res) => {
         res.end(JSON.stringify({ error: 'Authentication required' }));
         return;
       }
-      if (!persistedUiState) {
-        persistedUiState = await loadPersistedUiState();
-      }
+      const sid = sessionUser.school_id || DEFAULT_SCHOOL_ID;
+      const st = await loadPersistedUiState(sid);
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ state: persistedUiState }));
+      res.end(JSON.stringify({ state: st }));
       return;
     }
 
@@ -1158,7 +1206,8 @@ const server = http.createServer(async (req, res) => {
         res.end(JSON.stringify({ error: 'Invalid state payload' }));
         return;
       }
-      await savePersistedUiState(body.state);
+      const sid = sessionUser.school_id || DEFAULT_SCHOOL_ID;
+      await savePersistedUiState(body.state, sid);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true }));
       return;

@@ -37,6 +37,12 @@ export function verifyPassword(password, storedHash) {
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
 const AUTH_FILE = path.join(DATA_DIR, 'driveflow-auth.json');
+export const DEFAULT_SCHOOL_ID = '00000000-0000-4000-8000-000000000101';
+export const DEFAULT_SCHOOL_NAME = 'DriveLog Academy';
+
+export function normalizeSchoolName(name) {
+  return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
 
 export function getSupabaseConfig() {
   const url = process.env.SUPABASE_URL;
@@ -47,6 +53,7 @@ export function getSupabaseConfig() {
 
 export class PersistentAuthStore {
   constructor() {
+    this.schools = [];
     this.users = [];
     this.load();
   }
@@ -56,6 +63,9 @@ export class PersistentAuthStore {
     if (fs.existsSync(AUTH_FILE)) {
       try {
         const parsed = JSON.parse(fs.readFileSync(AUTH_FILE, 'utf8'));
+        if (Array.isArray(parsed.schools)) {
+          this.schools = parsed.schools;
+        }
         if (Array.isArray(parsed.users)) {
           this.users = parsed.users;
         }
@@ -66,7 +76,38 @@ export class PersistentAuthStore {
 
   save() {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(AUTH_FILE, JSON.stringify({ users: this.users }, null, 2), 'utf8');
+    fs.writeFileSync(AUTH_FILE, JSON.stringify({ schools: this.schools, users: this.users }, null, 2), 'utf8');
+  }
+
+  getSchoolById(schoolId) {
+    return this.schools.find((s) => s.id === schoolId) || null;
+  }
+
+  getSchoolName(schoolId) {
+    const school = this.getSchoolById(schoolId);
+    return school ? school.school_name : DEFAULT_SCHOOL_NAME;
+  }
+
+  async syncSchoolToSupabase(schoolRecord) {
+    const cfg = getSupabaseConfig();
+    if (!cfg) return;
+    try {
+      const resp = await fetch(`${cfg.url}/rest/v1/schools?on_conflict=id`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+          Prefer: 'resolution=merge-duplicates',
+        },
+        body: JSON.stringify(schoolRecord),
+      });
+      if (!resp.ok) {
+        console.warn(`[auth] Supabase school sync failed (${resp.status}) for ${schoolRecord.school_name}`);
+      }
+    } catch (err) {
+      console.warn('[auth] Supabase school sync error:', err instanceof Error ? err.message : String(err));
+    }
   }
 
   async syncToSupabase(userRecord) {
@@ -89,6 +130,8 @@ export class PersistentAuthStore {
           full_name: userRecord.full_name,
           phone: userRecord.phone || null,
           email: userRecord.email || null,
+          school_id: userRecord.school_id || DEFAULT_SCHOOL_ID,
+          school_name: userRecord.school_name || this.getSchoolName(userRecord.school_id),
           linked_entity_id: userRecord.linked_entity_id || null,
           must_change_password: Boolean(userRecord.must_change_password),
           created_at: userRecord.created_at,
@@ -137,6 +180,8 @@ export class PersistentAuthStore {
             full_name: r.full_name,
             phone: r.phone || null,
             email: r.email || null,
+            school_id: r.school_id || DEFAULT_SCHOOL_ID,
+            school_name: r.school_name || this.getSchoolName(r.school_id || DEFAULT_SCHOOL_ID),
             linked_entity_id: r.linked_entity_id || null,
             must_change_password: Boolean(r.must_change_password),
             created_at: r.created_at,
@@ -161,6 +206,33 @@ export class PersistentAuthStore {
 
   seedDefaults() {
     const now = new Date().toISOString();
+    let changed = false;
+
+    if (!this.schools.some((s) => s.id === DEFAULT_SCHOOL_ID)) {
+      const defSchool = {
+        id: DEFAULT_SCHOOL_ID,
+        school_name: DEFAULT_SCHOOL_NAME,
+        school_slug: normalizeSchoolName(DEFAULT_SCHOOL_NAME),
+        owner_name: 'Pranav',
+        phone: '+919845000007',
+        email: 'admin@drivelog.in',
+        address: '100 Feet Road, Indiranagar',
+        city_area: 'Indiranagar',
+        district: 'Bengaluru Urban',
+        state: 'Karnataka',
+        pincode: '560038',
+        rto_registration_no: 'KA-01-MDS-2026-001',
+        gstin: null,
+        documents: {},
+        office_username: 'office',
+        status: 'ACTIVE',
+        created_at: now,
+      };
+      this.schools.push(defSchool);
+      this.syncSchoolToSupabase(defSchool);
+      changed = true;
+    }
+
     const defaults = [
       {
         id: '00000000-0000-4000-8000-000000000001',
@@ -169,7 +241,9 @@ export class PersistentAuthStore {
         role: 'admin',
         full_name: 'Pranav (Admin / Owner)',
         phone: '+919845000007',
-        email: 'pranav@apexdriving.local',
+        email: 'pranav@drivelog.in',
+        school_id: DEFAULT_SCHOOL_ID,
+        school_name: DEFAULT_SCHOOL_NAME,
         linked_entity_id: null,
         must_change_password: false,
       },
@@ -180,13 +254,14 @@ export class PersistentAuthStore {
         role: 'office',
         full_name: 'Front-Desk Office',
         phone: '+919845000006',
-        email: 'office@apexdriving.local',
+        email: 'office@drivelog.in',
+        school_id: DEFAULT_SCHOOL_ID,
+        school_name: DEFAULT_SCHOOL_NAME,
         linked_entity_id: null,
         must_change_password: false,
       },
     ];
 
-    let changed = false;
     for (const d of defaults) {
       if (!this.users.some((u) => u.username.toLowerCase() === d.username)) {
         const rec = {
@@ -197,6 +272,8 @@ export class PersistentAuthStore {
           full_name: d.full_name,
           phone: d.phone,
           email: d.email,
+          school_id: d.school_id,
+          school_name: d.school_name,
           linked_entity_id: d.linked_entity_id,
           must_change_password: d.must_change_password,
           created_at: now,
@@ -207,11 +284,19 @@ export class PersistentAuthStore {
         changed = true;
       }
     }
+    for (const u of this.users) {
+      if (!u.school_id) {
+        u.school_id = DEFAULT_SCHOOL_ID;
+        u.school_name = DEFAULT_SCHOOL_NAME;
+        changed = true;
+      }
+    }
     if (changed) this.save();
   }
 
   sanitize(u) {
     if (!u) return null;
+    const sid = u.school_id || DEFAULT_SCHOOL_ID;
     return {
       id: u.id,
       username: u.username,
@@ -219,6 +304,8 @@ export class PersistentAuthStore {
       full_name: u.full_name,
       phone: u.phone,
       email: u.email,
+      school_id: sid,
+      school_name: u.school_name || this.getSchoolName(sid),
       linked_entity_id: u.linked_entity_id,
       must_change_password: u.must_change_password,
       created_at: u.created_at,
@@ -226,11 +313,158 @@ export class PersistentAuthStore {
     };
   }
 
-  authenticate(username, password, expectedPortal) {
+  listSchools({ state, area } = {}) {
+    const active = this.schools.filter((s) => s.status !== 'INACTIVE');
+    const normState = String(state || '').trim().toLowerCase();
+    const normArea = String(area || '').trim().toLowerCase();
+
+    let filtered = active;
+    if (normState) {
+      filtered = active.filter((s) => String(s.state || '').trim().toLowerCase() === normState);
+    }
+
+    let exactAreaMatch = true;
+    if (normArea && filtered.length > 0) {
+      const areaMatches = filtered.filter((s) => {
+        const hay = `${s.city_area || ''} ${s.district || ''} ${s.address || ''} ${s.pincode || ''}`.toLowerCase();
+        return hay.includes(normArea);
+      });
+      if (areaMatches.length > 0) {
+        filtered = areaMatches;
+      } else {
+        exactAreaMatch = false;
+      }
+    }
+
+    return {
+      schools: filtered.map((s) => ({
+        id: s.id,
+        school_name: s.school_name,
+        owner_name: s.owner_name,
+        phone: s.phone,
+        email: s.email,
+        address: s.address,
+        city_area: s.city_area,
+        district: s.district,
+        state: s.state,
+        pincode: s.pincode,
+        rto_registration_no: s.rto_registration_no,
+        status: s.status,
+      })),
+      exactAreaMatch,
+    };
+  }
+
+  registerSchool(payload) {
+    const schoolName = String(payload.school_name || '').trim();
+    const slug = normalizeSchoolName(schoolName);
+    if (!schoolName || schoolName.length < 3) throw new Error('Driving School Name must be at least 3 characters');
+    if (this.schools.some((s) => s.school_slug === slug)) {
+      throw new Error(`Driving school "${schoolName}" is already registered`);
+    }
+
+    const adminUser = String(payload.admin_username || '').trim().toLowerCase();
+    const adminPass = String(payload.admin_password || '');
+    if (adminUser.length < 3) throw new Error('Admin username must be at least 3 characters');
+    if (adminPass.length < 3) throw new Error('Admin password must be at least 3 characters');
+    if (this.users.some((u) => u.username.toLowerCase() === adminUser)) {
+      throw new Error(`Username "${adminUser}" is already taken`);
+    }
+
+    const officeUser = String(payload.office_username || '').trim().toLowerCase();
+    const officePass = String(payload.office_password || '');
+    if (officeUser) {
+      if (officeUser.length < 3) throw new Error('Office username must be at least 3 characters');
+      if (officePass.length < 3) throw new Error('Office password must be at least 3 characters');
+      if (officeUser === adminUser || this.users.some((u) => u.username.toLowerCase() === officeUser)) {
+        throw new Error(`Office username "${officeUser}" is already taken`);
+      }
+    }
+
+    const now = new Date().toISOString();
+    const schoolId = crypto.randomUUID();
+    const schoolRec = {
+      id: schoolId,
+      school_name: schoolName,
+      school_slug: slug,
+      owner_name: String(payload.owner_name || '').trim(),
+      phone: String(payload.phone || '').trim(),
+      email: String(payload.email || '').trim(),
+      address: String(payload.address || '').trim(),
+      city_area: String(payload.city_area || '').trim(),
+      district: String(payload.district || '').trim(),
+      state: String(payload.state || '').trim(),
+      pincode: String(payload.pincode || '').trim(),
+      rto_registration_no: String(payload.rto_registration_no || '').trim(),
+      gstin: payload.gstin ? String(payload.gstin).trim() : null,
+      documents: payload.documents && typeof payload.documents === 'object' ? payload.documents : {},
+      office_username: officeUser || null,
+      office_password_hash: officeUser ? hashPassword(officePass) : null,
+      status: 'ACTIVE',
+      created_at: now,
+    };
+    this.schools.push(schoolRec);
+    this.syncSchoolToSupabase(schoolRec);
+
+    const adminRec = {
+      id: crypto.randomUUID(),
+      username: adminUser,
+      password_hash: hashPassword(adminPass),
+      role: 'admin',
+      full_name: schoolRec.owner_name || adminUser,
+      phone: schoolRec.phone || null,
+      email: schoolRec.email || null,
+      school_id: schoolId,
+      school_name: schoolName,
+      linked_entity_id: null,
+      must_change_password: false,
+      created_at: now,
+      updated_at: now,
+    };
+    this.users.push(adminRec);
+    this.syncToSupabase(adminRec);
+
+    if (officeUser) {
+      const officeRec = {
+        id: crypto.randomUUID(),
+        username: officeUser,
+        password_hash: hashPassword(officePass),
+        role: 'office',
+        full_name: `${schoolName} Office`,
+        phone: schoolRec.phone || null,
+        email: schoolRec.email || null,
+        school_id: schoolId,
+        school_name: schoolName,
+        linked_entity_id: null,
+        must_change_password: false,
+        created_at: now,
+        updated_at: now,
+      };
+      this.users.push(officeRec);
+      this.syncToSupabase(officeRec);
+    }
+
+    this.save();
+    return { school: schoolRec, user: this.sanitize(adminRec) };
+  }
+
+  authenticate(username, password, expectedPortal, schoolName) {
     const clean = String(username || '').trim().toLowerCase();
-    const user = this.users.find((u) => u.username.toLowerCase() === clean);
+    const cleanSchool = normalizeSchoolName(schoolName);
+    let targetSchool = null;
+    if (cleanSchool) {
+      targetSchool = this.schools.find((s) => s.school_slug === cleanSchool);
+      if (!targetSchool) {
+        return { ok: false, error: 'Driving school not found. Check the school name and try again.' };
+      }
+    }
+    const user = this.users.find((u) => {
+      if (u.username.toLowerCase() !== clean) return false;
+      if (targetSchool) return (u.school_id || DEFAULT_SCHOOL_ID) === targetSchool.id;
+      return true;
+    });
     if (!user || !verifyPassword(password, user.password_hash)) {
-      return { ok: false, error: 'Invalid username or password' };
+      return { ok: false, error: 'Invalid driving school, username, or password' };
     }
     if (expectedPortal && user.role !== String(expectedPortal).toLowerCase()) {
       return {
@@ -241,13 +475,16 @@ export class PersistentAuthStore {
     return { ok: true, user: this.sanitize(user) };
   }
 
-  signupLearner({ username, password, full_name, phone, email }) {
+  signupLearner({ username, password, full_name, phone, email, school_id }) {
     const clean = String(username || '').trim().toLowerCase();
     if (!clean || clean.length < 3) throw new Error('Username must be at least 3 characters');
     if (!password || String(password).length < 3) throw new Error('Password must be at least 3 characters');
     if (this.users.some((u) => u.username.toLowerCase() === clean)) {
       throw new Error(`Username "${clean}" is already taken`);
     }
+    const school = school_id ? this.getSchoolById(school_id) : this.getSchoolById(DEFAULT_SCHOOL_ID);
+    if (!school) throw new Error('Selected driving school was not found');
+
     const now = new Date().toISOString();
     const linkedId = 'stu-' + Date.now();
     const rec = {
@@ -258,6 +495,8 @@ export class PersistentAuthStore {
       full_name: String(full_name || clean),
       phone: phone || null,
       email: email || null,
+      school_id: school.id,
+      school_name: school.school_name,
       linked_entity_id: linkedId,
       must_change_password: false,
       created_at: now,
@@ -269,7 +508,7 @@ export class PersistentAuthStore {
     return this.sanitize(rec);
   }
 
-  provisionUser({ username, password, role, full_name, phone, email, linked_entity_id }) {
+  provisionUser({ username, password, role, full_name, phone, email, linked_entity_id, school_id }) {
     const clean = String(username || '').trim().toLowerCase();
     if (!clean || clean.length < 3) throw new Error('Username must be at least 3 characters');
     if (!password || String(password).length < 3) throw new Error('Password must be at least 3 characters');
@@ -277,6 +516,7 @@ export class PersistentAuthStore {
     if (this.users.some((u) => u.username.toLowerCase() === clean)) {
       throw new Error(`Username "${clean}" is already taken`);
     }
+    const school = this.getSchoolById(school_id || DEFAULT_SCHOOL_ID);
     const now = new Date().toISOString();
     const rec = {
       id: crypto.randomUUID(),
@@ -286,6 +526,8 @@ export class PersistentAuthStore {
       full_name: String(full_name || clean),
       phone: phone || null,
       email: email || null,
+      school_id: school ? school.id : DEFAULT_SCHOOL_ID,
+      school_name: school ? school.school_name : DEFAULT_SCHOOL_NAME,
       linked_entity_id: linked_entity_id || null,
       must_change_password: true,
       created_at: now,

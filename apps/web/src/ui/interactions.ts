@@ -1377,7 +1377,7 @@ export const INTERACTIONS_SCRIPT = `
     showDynamicModal('GST Tax Receipt — ' + inv.invoiceNumber, '' +
       '<div style="border:1px solid var(--border);border-radius:10px;padding:18px;background:#fff;">' +
         '<div style="display:flex;justify-content:space-between;margin-bottom:12px;">' +
-          '<div><strong style="font-size:1.05rem;">Apex Driving Academy</strong><div class="sub">HQ Branch • GSTIN: 29ABCDE1234F1Z5</div></div>' +
+          '<div><strong style="font-size:1.05rem;">' + esc(getActiveSchoolName()) + '</strong><div class="sub">HQ Branch • GSTIN: 29ABCDE1234F1Z5</div></div>' +
           '<div style="text-align:right;"><span class="pill success">PAID RECEIPT</span><div class="sub tabular" style="margin-top:4px;">' + fmtIST(inv.paidAt || inv.issuedAt) + '</div></div>' +
         '</div>' +
         '<div class="sub" style="margin-bottom:10px;">Billed To: <strong>' + esc(l ? l.fullName : 'Learner') + '</strong> • Method: ' + esc(inv.paymentMethod || 'UPI') + (inv.utrNumber ? ' (UTR: ' + esc(inv.utrNumber) + ')' : '') + '</div>' +
@@ -1605,7 +1605,7 @@ export const INTERACTIONS_SCRIPT = `
 
   function openShareSummary() {
     const m = computeAdminMetrics();
-    const text = 'Apex Driving Academy — Executive Summary (' + fmtEnum(appState.preset) + ')\\n' +
+    const text = getActiveSchoolName() + ' — Executive Summary (' + fmtEnum(appState.preset) + ')\\n' +
       'Active Learners: ' + appState.learners.length + '\\n' +
       'Operating Revenue (Excl. GST): ' + fmtINR(m.opRev) + '\\n' +
       'GST Collected: ' + fmtINR(m.gstCollected) + '\\n' +
@@ -1620,17 +1620,131 @@ export const INTERACTIONS_SCRIPT = `
   }
 
   // ==================== AUTH, SIGNUP, DOC VERIFICATION & AI COACH ====================
+  const INDIAN_STATES = [
+    'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat',
+    'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh',
+    'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab',
+    'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh',
+    'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh',
+    'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir',
+    'Ladakh', 'Lakshadweep', 'Puducherry',
+  ];
+
+  function populateIndianStates() {
+    const opts = '<option value="">Select State / UT</option>' +
+      INDIAN_STATES.map((s) => '<option value="' + esc(s) + '">' + esc(s) + '</option>').join('');
+    ['su-state', 'sc-state'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && el.options.length <= 1) el.innerHTML = opts;
+    });
+  }
+
+  async function loadSchoolDatalist() {
+    try {
+      const res = await fetch('/api/schools');
+      if (!res.ok) return;
+      const data = await res.json();
+      const dl = document.getElementById('auth-school-datalist');
+      if (dl && Array.isArray(data.schools)) {
+        dl.innerHTML = data.schools.map((s) => '<option value="' + esc(s.school_name) + '"></option>').join('');
+      }
+    } catch {}
+  }
+
   function switchAuthMode(mode) {
+    populateIndianStates();
     document.querySelectorAll('#auth-mode-tabs .portal-tab-btn').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-mode') === mode);
     });
+    const card = document.getElementById('auth-card');
+    if (card) card.classList.toggle('wide', mode === 'signup');
     document.getElementById('auth-login-form').style.display = mode === 'login' ? 'block' : 'none';
-    document.getElementById('auth-signup-form').style.display = mode === 'signup' ? 'block' : 'none';
+    const choiceWrap = document.getElementById('signup-choice-wrap');
+    if (choiceWrap) choiceWrap.style.display = mode === 'signup' ? 'block' : 'none';
+    if (mode === 'login') {
+      document.getElementById('auth-signup-form').style.display = 'none';
+      const scForm = document.getElementById('auth-school-signup-form');
+      if (scForm) scForm.style.display = 'none';
+    } else {
+      switchSignupType(window.__signupType || 'learner');
+    }
     document.getElementById('auth-docs-step').style.display = 'none';
     document.getElementById('auth-mode-tabs').style.display = 'grid';
     document.getElementById('auth-error').textContent = '';
     const suErr = document.getElementById('su-error');
     if (suErr) suErr.textContent = '';
+    const scErr = document.getElementById('sc-error');
+    if (scErr) scErr.textContent = '';
+  }
+
+  function switchSignupType(type) {
+    window.__signupType = type;
+    document.querySelectorAll('[data-signup-type]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-signup-type') === type);
+    });
+    document.getElementById('auth-signup-form').style.display = type === 'learner' ? 'block' : 'none';
+    const scForm = document.getElementById('auth-school-signup-form');
+    if (scForm) scForm.style.display = type === 'school' ? 'block' : 'none';
+    if (type === 'learner') loadNearbySchoolsForSignup();
+  }
+
+  async function loadNearbySchoolsForSignup() {
+    const stateEl = document.getElementById('su-state');
+    const areaEl = document.getElementById('su-area');
+    const listEl = document.getElementById('su-school-list');
+    const hintEl = document.getElementById('su-school-hint');
+    const hiddenEl = document.getElementById('su-school-id');
+    if (!stateEl || !listEl || !hintEl) return;
+
+    const state = stateEl.value.trim();
+    const area = (areaEl?.value || '').trim();
+    if (!state) {
+      hiddenEl.value = '';
+      hintEl.textContent = 'Select a State / UT to view registered driving schools.';
+      listEl.innerHTML = '';
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/schools?state=' + encodeURIComponent(state) + '&area=' + encodeURIComponent(area));
+      const data = await res.json();
+      const schools = Array.isArray(data.schools) ? data.schools : [];
+      if (schools.length === 0) {
+        hiddenEl.value = '';
+        hintEl.textContent = 'No registered driving schools found in ' + state + ' yet.';
+        listEl.innerHTML = '<div class="sub" style="padding:8px;border:1px dashed var(--border);border-radius:8px;text-align:center;">No schools registered in this state yet.</div>';
+        return;
+      }
+
+      if (area && !data.exactAreaMatch) {
+        hintEl.textContent = 'No schools in this exact area yet — showing registered schools in ' + state + '.';
+      } else {
+        hintEl.textContent = schools.length + ' registered driving school(s) found in ' + state + ':';
+      }
+
+      if (!schools.some((s) => s.id === hiddenEl.value)) {
+        hiddenEl.value = schools.length === 1 ? schools[0].id : '';
+      }
+
+      listEl.innerHTML = schools.map((s) => {
+        const selected = hiddenEl.value === s.id;
+        return '<button type="button" class="school-select-card ' + (selected ? 'selected' : '') + '" onclick="selectSignupSchool(\\'' + s.id + '\\')">' +
+          '<div>' +
+            '<div style="font-weight:600;font-size:0.85rem;color:var(--text);">' + esc(s.school_name) + '</div>' +
+            '<div class="sub">' + esc(s.city_area) + ', ' + esc(s.district) + ' — ' + esc(s.address) + ' (' + esc(s.pincode) + ')</div>' +
+          '</div>' +
+          '<span class="pill success" style="flex-shrink:0;">RTO Verified</span>' +
+        '</button>';
+      }).join('');
+    } catch {
+      hintEl.textContent = 'Unable to load driving schools right now.';
+    }
+  }
+
+  function selectSignupSchool(schoolId) {
+    const hiddenEl = document.getElementById('su-school-id');
+    if (hiddenEl) hiddenEl.value = schoolId;
+    loadNearbySchoolsForSignup();
   }
 
   function onSignupLicenceStatusChange() {
@@ -1649,6 +1763,8 @@ export const INTERACTIONS_SCRIPT = `
   }
 
   async function initAuth() {
+    populateIndianStates();
+    loadSchoolDatalist();
     try {
       const res = await fetch('/api/auth/session');
       const data = await res.json();
@@ -1660,12 +1776,40 @@ export const INTERACTIONS_SCRIPT = `
     document.getElementById('auth-screen').classList.remove('hidden');
   }
 
+  function updateSchoolBrandingUI() {
+    const sName = getActiveSchoolName();
+    const topEl = document.getElementById('topbar-school-name');
+    if (topEl) {
+      topEl.textContent = sName;
+      topEl.title = sName;
+    }
+    const sideEl = document.getElementById('sidebar-school-name');
+    if (sideEl) sideEl.textContent = sName;
+  }
+
   function applyAuthenticatedUser(user) {
     window.__authUser = user;
+    try {
+      const saved = localStorage.getItem(getStorageKey());
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        for (const k of SHARED_DATA_KEYS) {
+          if (parsed[k] !== undefined) appState[k] = parsed[k];
+        }
+      } else {
+        for (const k of SHARED_DATA_KEYS) {
+          appState[k] = JSON.parse(JSON.stringify(DEFAULT_APP_STATE[k]));
+        }
+      }
+    } catch {}
     appState.role = user.role.toUpperCase();
     appState.page = 'dashboard';
+    if (appState.upiSettings && (!appState.upiSettings.accountHolder || appState.upiSettings.accountHolder === 'DriveLog')) {
+      appState.upiSettings.accountHolder = user.school_name || 'DriveLog';
+    }
     if (user.role === 'instructor' && user.linked_entity_id) appState.activeInstructorId = user.linked_entity_id;
     if (user.role === 'learner' && user.linked_entity_id) appState.activeLearnerId = user.linked_entity_id;
+    updateSchoolBrandingUI();
     document.getElementById('auth-screen').classList.add('hidden');
     saveState(true);
     renderAll();
@@ -1679,24 +1823,109 @@ export const INTERACTIONS_SCRIPT = `
     ev.preventDefault();
     const errEl = document.getElementById('auth-error');
     errEl.textContent = '';
+    const schoolName = (document.getElementById('auth-school')?.value || '').trim();
     const username = document.getElementById('auth-username').value.trim();
     const password = document.getElementById('auth-password').value;
+    if (!schoolName) {
+      errEl.textContent = 'Please enter your Driving School Name.';
+      return;
+    }
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ schoolName, username, password }),
       });
       const data = await res.json();
       if (!res.ok) {
-        errEl.textContent = 'Invalid username or password';
+        errEl.textContent = data.error || 'Invalid driving school, username, or password';
         return;
       }
       document.getElementById('auth-password').value = '';
       applyAuthenticatedUser(data.user);
-      toast('Signed in as ' + data.user.full_name, 'success');
+      toast('Signed in to ' + (data.user.school_name || 'DriveLog') + ' as ' + data.user.full_name, 'success');
     } catch {
       errEl.textContent = 'Network error while signing in';
+    }
+  }
+
+  function readFileInputAsDataUrl(inputId) {
+    return new Promise((resolve) => {
+      const inp = document.getElementById(inputId);
+      const file = inp && inp.files && inp.files[0];
+      if (!file) { resolve(null); return; }
+      const reader = new FileReader();
+      reader.onload = () => resolve({ fileName: file.name, dataUrl: String(reader.result || ''), status: 'SUBMITTED' });
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function submitSchoolSignup(ev) {
+    ev.preventDefault();
+    const errEl = document.getElementById('sc-error');
+    errEl.textContent = '';
+    const rawPhone = document.getElementById('sc-phone').value.trim().replace(/[\\s-]/g, '');
+    if (!/^(\\+91)?[6-9]\\d{9}$/.test(rawPhone)) {
+      errEl.textContent = 'Enter a valid 10-digit Indian phone number.';
+      return;
+    }
+    const officeUsername = (document.getElementById('sc-office-user')?.value || '').trim();
+    const officePassword = document.getElementById('sc-office-pass')?.value || '';
+    if (officeUsername && officePassword.length < 3) {
+      errEl.textContent = 'Office password must be at least 3 characters if Office username is set.';
+      return;
+    }
+
+    const [rtoDoc, ownerIdDoc, addressDoc, gstDoc, rcDoc, logoDoc] = await Promise.all([
+      readFileInputAsDataUrl('sc-doc-rto'),
+      readFileInputAsDataUrl('sc-doc-owner-id'),
+      readFileInputAsDataUrl('sc-doc-address'),
+      readFileInputAsDataUrl('sc-doc-gst'),
+      readFileInputAsDataUrl('sc-doc-rc'),
+      readFileInputAsDataUrl('sc-doc-logo'),
+    ]);
+
+    try {
+      const res = await fetch('/api/schools/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          school_name: document.getElementById('sc-name').value.trim(),
+          owner_name: document.getElementById('sc-owner').value.trim(),
+          phone: rawPhone,
+          email: document.getElementById('sc-email').value.trim(),
+          address: document.getElementById('sc-address').value.trim(),
+          city_area: document.getElementById('sc-area').value.trim(),
+          district: document.getElementById('sc-district').value.trim(),
+          state: document.getElementById('sc-state').value,
+          pincode: document.getElementById('sc-pincode').value.trim(),
+          rto_registration_no: document.getElementById('sc-rto-no').value.trim(),
+          gstin: (document.getElementById('sc-gstin')?.value || '').trim() || null,
+          documents: {
+            rto_licence_doc: rtoDoc,
+            owner_id_proof: ownerIdDoc,
+            address_proof: addressDoc,
+            gst_doc: gstDoc,
+            vehicle_rc_sample: rcDoc,
+            school_logo: logoDoc,
+          },
+          admin_username: document.getElementById('sc-admin-user').value.trim(),
+          admin_password: document.getElementById('sc-admin-pass').value,
+          office_username: officeUsername || null,
+          office_password: officePassword || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.error || 'Could not register driving school';
+        return;
+      }
+      loadSchoolDatalist();
+      applyAuthenticatedUser(data.user);
+      toast('Registered ' + data.school.school_name + '! Welcome to your Admin Portal.', 'success');
+    } catch {
+      errEl.textContent = 'Network error during school registration';
     }
   }
 
@@ -1704,6 +1933,11 @@ export const INTERACTIONS_SCRIPT = `
     ev.preventDefault();
     const errEl = document.getElementById('su-error');
     errEl.textContent = '';
+    const schoolId = (document.getElementById('su-school-id')?.value || '').trim();
+    if (!schoolId) {
+      errEl.textContent = 'Please select your Driving School from the list above.';
+      return;
+    }
     const fullName = document.getElementById('su-name').value.trim();
     const address = document.getElementById('su-address').value.trim();
     const rawPhone = document.getElementById('su-phone').value.trim().replace(/[\\s-]/g, '');
@@ -1734,13 +1968,28 @@ export const INTERACTIONS_SCRIPT = `
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password, full_name: fullName, phone: rawPhone, email }),
+        body: JSON.stringify({ username, password, full_name: fullName, phone: rawPhone, email, school_id: schoolId }),
       });
       const data = await res.json();
       if (!res.ok) {
         errEl.textContent = data.error || 'Could not create account';
         return;
       }
+
+      window.__authUser = data.user;
+      try {
+        const saved = localStorage.getItem(getStorageKey());
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          for (const k of SHARED_DATA_KEYS) {
+            if (parsed[k] !== undefined) appState[k] = parsed[k];
+          }
+        } else {
+          for (const k of SHARED_DATA_KEYS) {
+            appState[k] = JSON.parse(JSON.stringify(DEFAULT_APP_STATE[k]));
+          }
+        }
+      } catch {}
 
       const stuId = data.user.linked_entity_id || ('stu-' + Date.now());
       const docs = [
@@ -1785,7 +2034,11 @@ export const INTERACTIONS_SCRIPT = `
     const stu = getLearner(learnerId);
     if (!stu) return;
     document.getElementById('auth-login-form').style.display = 'none';
+    const choiceWrap = document.getElementById('signup-choice-wrap');
+    if (choiceWrap) choiceWrap.style.display = 'none';
     document.getElementById('auth-signup-form').style.display = 'none';
+    const scForm = document.getElementById('auth-school-signup-form');
+    if (scForm) scForm.style.display = 'none';
     document.getElementById('auth-mode-tabs').style.display = 'none';
     const box = document.getElementById('auth-docs-step');
     box.style.display = 'block';
@@ -1879,6 +2132,8 @@ export const INTERACTIONS_SCRIPT = `
   async function logoutUser() {
     await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     window.__authUser = null;
+    updateSchoolBrandingUI();
+    switchAuthMode('login');
     document.getElementById('auth-screen').classList.remove('hidden');
     toast('Signed out cleanly', 'success');
   }
@@ -1905,7 +2160,7 @@ export const INTERACTIONS_SCRIPT = `
 
   function showCredentialSlip(fullName, roleLabel, username, password) {
     const slipText =
-      'APEX DRIVING ACADEMY — PORTAL LOGIN SLIP\\n' +
+      getActiveSchoolName().toUpperCase() + ' — PORTAL LOGIN SLIP\\n' +
       'Name: ' + fullName + '\\n' +
       'Portal: ' + roleLabel + '\\n' +
       'Username: ' + username + '\\n' +
@@ -2242,7 +2497,7 @@ export const INTERACTIONS_SCRIPT = `
     gMapsRoad.addTo(leafletMapInstance);
     L.control.layers({ 'Google Maps': gMapsRoad, 'Google Satellite': gMapsHybrid }).addTo(leafletMapInstance);
 
-    L.marker([g.baseLat, g.baseLng]).addTo(leafletMapInstance).bindPopup('<b>Apex Driving Academy</b><br/>Base School');
+    L.marker([g.baseLat, g.baseLng]).addTo(leafletMapInstance).bindPopup('<b>' + esc(getActiveSchoolName()) + '</b><br/>Base School');
     leafletPickupMarker = L.marker([g.pickupLat, g.pickupLng]).addTo(leafletMapInstance).bindPopup('<b>Pickup:</b> ' + esc(g.pickupLabel));
     leafletDropMarker = L.marker([g.dropLat, g.dropLng]).addTo(leafletMapInstance).bindPopup('<b>Drop:</b> ' + esc(g.dropLabel));
     leafletRouteLine = L.polyline([[g.baseLat, g.baseLng], [g.pickupLat, g.pickupLng], [g.dropLat, g.dropLng]], { color: '#0284C7', weight: 4, dashArray: '6, 6' }).addTo(leafletMapInstance);
