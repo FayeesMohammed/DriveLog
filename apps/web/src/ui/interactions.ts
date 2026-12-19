@@ -1624,8 +1624,9 @@ export const INTERACTIONS_SCRIPT = `
     if (user.role === 'instructor' && user.linked_entity_id) appState.activeInstructorId = user.linked_entity_id;
     if (user.role === 'learner' && user.linked_entity_id) appState.activeLearnerId = user.linked_entity_id;
     document.getElementById('auth-screen').classList.add('hidden');
-    saveState();
+    saveState(true);
     renderAll();
+    hydrateFromServer();
     if (user.must_change_password) {
       toast('Please update your initial password in Account & Security.', 'error');
     }

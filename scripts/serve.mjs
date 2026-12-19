@@ -845,9 +845,76 @@ async function replaySavedActions(appState) {
   }
 }
 
+const UI_STATE_FILE = path.resolve(process.cwd(), '.data', 'driveflow-ui-state.json');
+let persistedUiState = null;
+
+async function loadPersistedUiState() {
+  const cfg = getSupabaseConfig();
+  if (cfg) {
+    try {
+      const resp = await fetch(`${cfg.url}/rest/v1/driveflow_app_state?id=eq.ui_state&select=state_json`, {
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      });
+      if (resp.ok) {
+        const rows = await resp.json();
+        const st = rows?.[0]?.state_json;
+        if (st && typeof st === 'object' && !Array.isArray(st) && Object.keys(st).length > 0) {
+          return st;
+        }
+      } else {
+        console.warn(`[ui-state] Supabase load failed (${resp.status})`);
+      }
+    } catch (err) {
+      console.warn('[ui-state] Supabase load error:', err instanceof Error ? err.message : String(err));
+    }
+  }
+  if (fs.existsSync(UI_STATE_FILE)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(UI_STATE_FILE, 'utf8'));
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch {}
+  }
+  return null;
+}
+
+async function savePersistedUiState(nextState) {
+  persistedUiState = nextState;
+  const dataDir = path.dirname(UI_STATE_FILE);
+  if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(UI_STATE_FILE, JSON.stringify(nextState, null, 2), 'utf8');
+
+  const cfg = getSupabaseConfig();
+  if (!cfg) return;
+  try {
+    const resp = await fetch(`${cfg.url}/rest/v1/driveflow_app_state?on_conflict=id`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        Prefer: 'resolution=merge-duplicates',
+      },
+      body: JSON.stringify({
+        id: 'ui_state',
+        state_json: nextState,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+    if (!resp.ok) {
+      console.warn(`[ui-state] Supabase save failed (${resp.status})`);
+    }
+  } catch (err) {
+    console.warn('[ui-state] Supabase save error:', err instanceof Error ? err.message : String(err));
+  }
+}
+
 await authStore.loadFromSupabase();
 const state = await bootstrapDemo();
 await replaySavedActions(state);
+persistedUiState = await loadPersistedUiState();
 const html = renderDriveFlowHtml();
 const port = Number(process.env.PORT || 3000);
 
@@ -1044,6 +1111,38 @@ const server = http.createServer(async (req, res) => {
       gpsTrackingState.updatedAt = new Date().toISOString();
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(gpsTrackingState));
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/app-state') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      if (!persistedUiState) {
+        persistedUiState = await loadPersistedUiState();
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ state: persistedUiState }));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/app-state') {
+      if (!sessionUser) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Authentication required' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      if (!body || typeof body.state !== 'object' || Array.isArray(body.state)) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid state payload' }));
+        return;
+      }
+      await savePersistedUiState(body.state);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
       return;
     }
 

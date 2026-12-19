@@ -77,10 +77,88 @@ export const CLIENT_STORE_SCRIPT = `
 
   let appState = loadAppState();
 
-  function saveState() {
+  const SHARED_DATA_KEYS = [
+    'enquiries',
+    'learners',
+    'instructors',
+    'courses',
+    'vehicles',
+    'bookings',
+    'officialTests',
+    'mockAttempts',
+    'invoices',
+    'disbursements',
+    'payrollBatches',
+    'notifications',
+    'leaves',
+    'sosAlerts',
+    'coursePriceLogs',
+    'upiSettings',
+    'gpsTracking',
+  ];
+
+  function extractSharedState(st) {
+    const out = {};
+    for (const k of SHARED_DATA_KEYS) {
+      if (st && st[k] !== undefined) out[k] = st[k];
+    }
+    return out;
+  }
+
+  function hasSharedData(st) {
+    if (!st || typeof st !== 'object') return false;
+    const arrKeys = [
+      'enquiries', 'learners', 'instructors', 'courses', 'vehicles', 'bookings',
+      'officialTests', 'mockAttempts', 'invoices', 'disbursements', 'payrollBatches',
+      'notifications', 'leaves', 'sosAlerts', 'coursePriceLogs',
+    ];
+    for (const k of arrKeys) {
+      if (Array.isArray(st[k]) && st[k].length > 0) return true;
+    }
+    if (st.upiSettings && (st.upiSettings.upiId || st.upiSettings.qrDataUrl)) return true;
+    return false;
+  }
+
+  let serverSyncTimer = null;
+
+  async function pushStateToServer() {
+    if (typeof window === 'undefined' || !window.__authUser) return;
+    try {
+      await fetch('/api/app-state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({ state: extractSharedState(appState) }),
+      });
+    } catch (e) {}
+  }
+
+  async function hydrateFromServer() {
+    if (typeof window === 'undefined' || !window.__authUser) return;
+    try {
+      const res = await fetch('/api/app-state');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.state && hasSharedData(data.state)) {
+        for (const k of SHARED_DATA_KEYS) {
+          if (data.state[k] !== undefined) appState[k] = data.state[k];
+        }
+        saveState(true);
+        if (typeof renderAll === 'function') renderAll();
+      } else if (hasSharedData(appState)) {
+        await pushStateToServer();
+      }
+    } catch (e) {}
+  }
+
+  function saveState(skipServerSync) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
     } catch (e) {}
+    if (!skipServerSync && typeof window !== 'undefined' && window.__authUser) {
+      if (serverSyncTimer) clearTimeout(serverSyncTimer);
+      serverSyncTimer = setTimeout(() => { pushStateToServer(); }, 300);
+    }
   }
 
   function resetDemoData() {
