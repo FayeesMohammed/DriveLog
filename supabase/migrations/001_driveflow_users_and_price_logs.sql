@@ -30,3 +30,9 @@ CREATE TABLE IF NOT EXISTS public.course_price_logs (
   updated_by TEXT NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS public.driveflow_app_state (
+  id TEXT PRIMARY KEY,
+  state_json JSONB NOT NULL DEFAULT '{"actions":[]}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

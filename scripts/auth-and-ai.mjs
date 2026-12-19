@@ -38,6 +38,13 @@ export function verifyPassword(password, storedHash) {
 const DATA_DIR = path.resolve(process.cwd(), '.data');
 const AUTH_FILE = path.join(DATA_DIR, 'driveflow-auth.json');
 
+export function getSupabaseConfig() {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  return { url: url.replace(/\/$/, ''), key };
+}
+
 export class PersistentAuthStore {
   constructor() {
     this.users = [];
@@ -63,16 +70,15 @@ export class PersistentAuthStore {
   }
 
   async syncToSupabase(userRecord) {
-    const url = process.env.SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!url || !key) return;
+    const cfg = getSupabaseConfig();
+    if (!cfg) return;
     try {
-      await fetch(`${url.replace(/\/$/, '')}/rest/v1/users?on_conflict=username`, {
+      const resp = await fetch(`${cfg.url}/rest/v1/users?on_conflict=username`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          apikey: key,
-          Authorization: `Bearer ${key}`,
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
           Prefer: 'resolution=merge-duplicates',
         },
         body: JSON.stringify({
@@ -89,8 +95,67 @@ export class PersistentAuthStore {
           updated_at: userRecord.updated_at,
         }),
       });
-    } catch {
-      // Non-fatal fallback to local persistent auth store
+      if (!resp.ok) {
+        console.warn(`[auth] Supabase user sync failed (${resp.status}) for ${userRecord.username}`);
+      }
+    } catch (err) {
+      console.warn('[auth] Supabase user sync error:', err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async loadFromSupabase() {
+    const cfg = getSupabaseConfig();
+    if (!cfg) return;
+    try {
+      const resp = await fetch(`${cfg.url}/rest/v1/users?select=*`, {
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      });
+      if (!resp.ok) {
+        console.warn(`[auth] Supabase users load failed (${resp.status})`);
+        return;
+      }
+      const remoteUsers = await resp.json();
+      if (!Array.isArray(remoteUsers)) return;
+
+      const byUsername = new Map();
+      for (const u of this.users) {
+        byUsername.set(String(u.username).toLowerCase(), u);
+      }
+      for (const r of remoteUsers) {
+        const key = String(r.username || '').toLowerCase();
+        if (!key) continue;
+        const local = byUsername.get(key);
+        if (!local || new Date(r.updated_at || 0).getTime() >= new Date(local.updated_at || 0).getTime()) {
+          byUsername.set(key, {
+            id: r.id,
+            username: r.username,
+            password_hash: r.password_hash,
+            role: r.role,
+            full_name: r.full_name,
+            phone: r.phone || null,
+            email: r.email || null,
+            linked_entity_id: r.linked_entity_id || null,
+            must_change_password: Boolean(r.must_change_password),
+            created_at: r.created_at,
+            updated_at: r.updated_at,
+          });
+        }
+      }
+
+      this.users = Array.from(byUsername.values());
+      this.save();
+
+      const remoteSet = new Set(remoteUsers.map((r) => String(r.username || '').toLowerCase()));
+      for (const u of this.users) {
+        if (!remoteSet.has(String(u.username).toLowerCase())) {
+          await this.syncToSupabase(u);
+        }
+      }
+    } catch (err) {
+      console.warn('[auth] Supabase users load error:', err instanceof Error ? err.message : String(err));
     }
   }
 

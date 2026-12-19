@@ -1,5 +1,8 @@
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 import {
+  getSupabaseConfig,
   loadEnvLocal,
   PersistentAuthStore,
   signSessionCookie,
@@ -742,7 +745,109 @@ async function bootstrapDemo() {
   };
 }
 
+const STATE_FILE = path.resolve(process.cwd(), '.data', 'driveflow-state.json');
+let persistedActions = [];
+
+async function loadPersistedActions() {
+  const cfg = getSupabaseConfig();
+  if (cfg) {
+    try {
+      const resp = await fetch(`${cfg.url}/rest/v1/driveflow_app_state?id=eq.default&select=state_json`, {
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      });
+      if (resp.ok) {
+        const rows = await resp.json();
+        const actions = rows?.[0]?.state_json?.actions;
+        if (Array.isArray(actions)) return actions;
+      } else {
+        console.warn(`[state] Supabase state load failed (${resp.status})`);
+      }
+    } catch (err) {
+      console.warn('[state] Supabase state load error:', err instanceof Error ? err.message : String(err));
+    }
+  }
+  if (fs.existsSync(STATE_FILE)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+      if (Array.isArray(parsed.actions)) return parsed.actions;
+    } catch {}
+  }
+  return [];
+}
+
+async function savePersistedActions(actions) {
+  const dataDir = path.dirname(STATE_FILE);
+  if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(STATE_FILE, JSON.stringify({ actions }, null, 2), 'utf8');
+
+  const cfg = getSupabaseConfig();
+  if (!cfg) return;
+  try {
+    const resp = await fetch(`${cfg.url}/rest/v1/driveflow_app_state?on_conflict=id`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        Prefer: 'resolution=merge-duplicates',
+      },
+      body: JSON.stringify({
+        id: 'default',
+        state_json: { actions },
+        updated_at: new Date().toISOString(),
+      }),
+    });
+    if (!resp.ok) {
+      console.warn(`[state] Supabase state save failed (${resp.status})`);
+    }
+  } catch (err) {
+    console.warn('[state] Supabase state save error:', err instanceof Error ? err.message : String(err));
+  }
+}
+
+async function persistAction(action) {
+  persistedActions.push(action);
+  await savePersistedActions(persistedActions);
+}
+
+async function replaySavedActions(appState) {
+  persistedActions = await loadPersistedActions();
+  const bookingIdMap = new Map();
+  for (const act of persistedActions) {
+    try {
+      const ctx = appState.ctxByRole[act.roleKey] || appState.ctxByRole.ADMIN;
+      if (act.type === 'CREATE_ENQUIRY') {
+        const created = await appState.enquiries.createEnquiry(ctx, act.payload);
+        appState.enqList.unshift(created);
+      } else if (act.type === 'CREATE_BOOKING') {
+        const created = await appState.scheduling.createBooking(ctx, act.payload);
+        if (act.originalId) bookingIdMap.set(act.originalId, created.id);
+        appState.bookingsList.unshift(created);
+      } else if (act.type === 'CANCEL_BOOKING') {
+        const targetId = bookingIdMap.get(act.bookingId) || act.bookingId;
+        const result = await appState.scheduling.cancelBooking(ctx, {
+          bookingId: targetId,
+          isSelfCancel: Boolean(act.isSelfCancel),
+        });
+        const idx = appState.bookingsList.findIndex((b) => b.id === targetId);
+        if (idx !== -1) appState.bookingsList[idx] = result.booking;
+      } else if (act.type === 'MARK_NOTIFICATION_READ') {
+        await appState.notifs.markAsRead(ctx, act.notificationId);
+      } else if (act.type === 'MARK_ALL_NOTIFICATIONS_READ') {
+        await appState.notifs.markAllAsRead(ctx);
+      }
+    } catch (err) {
+      console.warn('[state] Replay action skipped:', act.type, err instanceof Error ? err.message : String(err));
+    }
+  }
+}
+
+await authStore.loadFromSupabase();
 const state = await bootstrapDemo();
+await replaySavedActions(state);
 const html = renderDriveFlowHtml();
 const port = Number(process.env.PORT || 3000);
 
@@ -1058,7 +1163,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const roleKey = (body.role || 'ADMIN').toUpperCase();
       const ctx = state.ctxByRole[roleKey] || state.ctxByRole.ADMIN;
-      const created = await state.enquiries.createEnquiry(ctx, {
+      const payload = {
         preferredBranchId: state.branchId,
         source: body.source || 'WALK_IN',
         fullName: body.fullName,
@@ -1068,8 +1173,10 @@ const server = http.createServer(async (req, res) => {
         licenceCategoryCode: 'FOUR_WHEELER_CAR',
         preferredTransmission: body.preferredTransmission || TransmissionType.MANUAL,
         existingLicenceStatus: body.existingLicenceStatus || ExistingLicenceStatus.NONE,
-      });
+      };
+      const created = await state.enquiries.createEnquiry(ctx, payload);
       state.enqList.unshift(created);
+      await persistAction({ type: 'CREATE_ENQUIRY', roleKey, payload });
       res.writeHead(201, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(created));
       return;
@@ -1080,7 +1187,7 @@ const server = http.createServer(async (req, res) => {
       const roleKey = (body.role || 'ADMIN').toUpperCase();
       const ctx = state.ctxByRole[roleKey] || state.ctxByRole.ADMIN;
       const studentId = body.studentId || state.students[0].id;
-      const created = await state.scheduling.createBooking(ctx, {
+      const payload = {
         branchId: state.branchId,
         bookingType: body.bookingType || BookingType.PRACTICAL_LESSON,
         studentId,
@@ -1092,8 +1199,10 @@ const server = http.createServer(async (req, res) => {
         endAtUtc: body.endAtUtc,
         isSelfBooking: roleKey === 'STUDENT' || roleKey === 'PARENT',
         idempotencyKey: `ui-bkg-${Date.now()}-${Math.random()}`,
-      });
+      };
+      const created = await state.scheduling.createBooking(ctx, payload);
       state.bookingsList.unshift(created);
+      await persistAction({ type: 'CREATE_BOOKING', roleKey, originalId: created.id, payload });
       res.writeHead(201, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(created));
       return;
@@ -1103,12 +1212,14 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const roleKey = (body.role || 'ADMIN').toUpperCase();
       const ctx = state.ctxByRole[roleKey] || state.ctxByRole.ADMIN;
+      const isSelfCancel = roleKey === 'STUDENT' || roleKey === 'PARENT';
       const result = await state.scheduling.cancelBooking(ctx, {
         bookingId: body.bookingId,
-        isSelfCancel: roleKey === 'STUDENT' || roleKey === 'PARENT',
+        isSelfCancel,
       });
       const idx = state.bookingsList.findIndex((b) => b.id === body.bookingId);
       if (idx !== -1) state.bookingsList[idx] = result.booking;
+      await persistAction({ type: 'CANCEL_BOOKING', roleKey, bookingId: body.bookingId, isSelfCancel });
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(result.booking));
       return;
@@ -1119,6 +1230,7 @@ const server = http.createServer(async (req, res) => {
       const roleKey = (body.role || 'ADMIN').toUpperCase();
       const ctx = state.ctxByRole[roleKey] || state.ctxByRole.ADMIN;
       const updated = await state.notifs.markAsRead(ctx, body.notificationId);
+      await persistAction({ type: 'MARK_NOTIFICATION_READ', roleKey, notificationId: body.notificationId });
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(updated));
       return;
@@ -1129,6 +1241,7 @@ const server = http.createServer(async (req, res) => {
       const roleKey = (body.role || 'ADMIN').toUpperCase();
       const ctx = state.ctxByRole[roleKey] || state.ctxByRole.ADMIN;
       const count = await state.notifs.markAllAsRead(ctx);
+      await persistAction({ type: 'MARK_ALL_NOTIFICATIONS_READ', roleKey });
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ markedRead: count }));
       return;
