@@ -45,3 +45,5 @@ export * from './phase14-tests/test-assessment.service.js';
 export * from './phase15-finance/finance.service.js';
 export * from './phase16-payroll/payroll.service.js';
 export * from './phase17-notifications/notification.service.js';
+export * from './phase18-analytics/analytics.service.js';
+export * from './phase20-migration/migration.service.js';

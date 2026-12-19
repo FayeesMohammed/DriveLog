@@ -1,0 +1,1 @@
+{"version":3,"file":"migration-console.js","sourceRoot":"","sources":["../src/migration-console.ts"],"names":[],"mappings":"AAKA,MAAM,CAAC,MAAM,gBAAgB,GAAoD;IAC/E,EAAE,EAAE,EAAE,8BAA8B,EAAE,KAAK,EAAE,sCAAsC,EAAE;IACrF,EAAE,EAAE,EAAE,iCAAiC,EAAE,KAAK,EAAE,mCAAmC,EAAE;IACrF,EAAE,EAAE,EAAE,4BAA4B,EAAE,KAAK,EAAE,qCAAqC,EAAE;CACnF,CAAC"}

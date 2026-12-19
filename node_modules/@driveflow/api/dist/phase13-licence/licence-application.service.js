@@ -457,5 +457,8 @@ export class LicenceApplicationService {
             return null;
         return ll;
     }
+    listLlValidityRecords(schoolId, branchId) {
+        return [...this.llRecords.values()].filter((ll) => ll.schoolId === schoolId && (!branchId || ll.branchId === branchId));
+    }
 }
 //# sourceMappingURL=licence-application.service.js.map

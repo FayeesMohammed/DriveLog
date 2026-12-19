@@ -122,6 +122,10 @@ export const SCHOOL_OWNED_MODELS = new Set([
     'Notification',
     'NotificationDeliveryAttempt',
     'ScheduledReminderJob',
+    'SharedAnalyticsSnapshot',
+    'ReportExportAudit',
+    'MigrationBatch',
+    'MigrationStagingRow',
 ]);
 export class TenantIsolationError extends Error {
     constructor(message) {

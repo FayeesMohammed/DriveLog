@@ -639,4 +639,10 @@ export class LicenceApplicationService {
     if (!ll || ll.schoolId !== schoolId) return null;
     return ll;
   }
+
+  listLlValidityRecords(schoolId: string, branchId?: string | null): LLValidityRecordDto[] {
+    return [...this.llRecords.values()].filter(
+      (ll) => ll.schoolId === schoolId && (!branchId || ll.branchId === branchId),
+    );
+  }
 }

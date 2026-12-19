@@ -22,6 +22,10 @@
 | Theory Learning, Mock Tests & Theory-Ready Queue | Phase 12 | Phases 9, 10, 13, 18 | `IMPLEMENTED` | `TheoryService` |
 | Licence Applications, LL Validity, 30-Day Wait & RTO Pipelines | Phase 13 | Phases 6, 14, 17, 18 | `IMPLEMENTED` | `LicenceApplicationService` |
 | Payroll Calculation, Deduction Guardrails & Disbursement Handoff | Phase 16 | Phases 15, 17, 18 | `IMPLEMENTED` | `Phase16PayrollService` (Non-instructor staff salary agreements documented as manual input pending HR phase) |
+| Dashboards, Pass Rates, Revenue & Fleet Reports, Exports & Snapshots | Phase 18 | Owner / Branch / Finance / Fleet | `IMPLEMENTED` | `Phase18AnalyticsService` (read-only rollups across Phases 3–16) |
+| AI Scope Audit & Governance Gate | Phase 19 | All Phases | `IMPLEMENTED` | `NO_APPROVED_AI_SCOPE` — zero AI dependencies; deterministic execution verified |
+| Legacy Migration Orchestration & 9 E2E Acceptance Workflows | Phase 20 | Phases 1–19 | `IMPLEMENTED` | `Phase20MigrationService` + E2E workflows A–I verified |
+| Canonical Documentation Index & Handover Runbooks | Phase 21 | All Phases | `IMPLEMENTED` | `README.md`, `docs/INDEX.md`, and runbooks verified |
 | `ITrialBookingPort` | Phase 9 | Phase 5 (`EnquiryService`) | `IMPLEMENTED` | Unified `Booking` (`TRIAL_LESSON`) in Phase 9 |
 | Unified Scheduling & Entitlement Ledger | Phase 9 | Phases 5, 10, 14, 17, 20 | `IMPLEMENTED` | `SchedulingService` + `EntitlementLedgerService` |
 | `IGuardianLinkLookupPort` | Phase 6 | Phase 2 (`AuthorizationService`) | `IMPLEMENTED` | `StudentProfileService.getLinkedStudents` |

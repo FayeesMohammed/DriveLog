@@ -1,0 +1,1 @@
+{"version":3,"file":"analytics-dashboards.d.ts","sourceRoot":"","sources":["../src/analytics-dashboards.ts"],"names":[],"mappings":"AAAA,MAAM,MAAM,aAAa,GACrB,0BAA0B,GAC1B,sBAAsB,GACtB,2BAA2B,GAC3B,4BAA4B,GAC5B,2BAA2B,CAAC;AAEhC,eAAO,MAAM,gBAAgB,EAAE,SAAS;IAAE,EAAE,EAAE,aAAa,CAAC;IAAC,KAAK,EAAE,MAAM,CAAA;CAAE,EAM3E,CAAC"}

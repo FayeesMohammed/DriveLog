@@ -87,5 +87,6 @@ export declare class SessionExecutionService implements ISessionExecutionLookupP
         completedLessonCount: number;
     }[]>;
     listWorkRecords(schoolId: string): CompletedWorkRecordDto[];
+    listExecutions(schoolId: string): SessionExecutionDto[];
 }
 //# sourceMappingURL=session-execution.service.d.ts.map

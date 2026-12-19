@@ -936,5 +936,8 @@ export class Phase15FinanceService {
         });
         return updated;
     }
+    listDisbursements(schoolId) {
+        return [...this.disbursements.values()].filter((d) => d.schoolId === schoolId);
+    }
 }
 //# sourceMappingURL=finance.service.js.map

@@ -151,5 +151,6 @@ export declare class Phase15FinanceService implements IPaymentGateEligibilityPor
         commit: boolean;
     }): Promise<OpeningBalanceMigrationRecordDto>;
     rollbackOpeningBalance(ctx: SchoolOperationContext, recordId: string): Promise<OpeningBalanceMigrationRecordDto>;
+    listDisbursements(schoolId: string): DisbursementDto[];
 }
 //# sourceMappingURL=finance.service.d.ts.map

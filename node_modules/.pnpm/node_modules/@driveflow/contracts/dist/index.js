@@ -20,6 +20,8 @@ export * from './phase14-tests.js';
 export * from './phase15-finance.js';
 export * from './phase16-payroll.js';
 export * from './phase17-notifications.js';
+export * from './phase18-analytics.js';
+export * from './phase20-migration.js';
 export * from './fakes.js';
 export * from './fixtures.js';
 //# sourceMappingURL=index.js.map

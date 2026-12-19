@@ -393,5 +393,8 @@ export class SessionExecutionService {
     listWorkRecords(schoolId) {
         return [...this.workRecords.values()].filter((w) => w.schoolId === schoolId);
     }
+    listExecutions(schoolId) {
+        return [...this.executions.values()].filter((e) => e.schoolId === schoolId);
+    }
 }
 //# sourceMappingURL=session-execution.service.js.map

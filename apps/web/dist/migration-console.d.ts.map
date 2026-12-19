@@ -1,0 +1,1 @@
+{"version":3,"file":"migration-console.d.ts","sourceRoot":"","sources":["../src/migration-console.ts"],"names":[],"mappings":"AAAA,MAAM,MAAM,aAAa,GACrB,8BAA8B,GAC9B,iCAAiC,GACjC,4BAA4B,CAAC;AAEjC,eAAO,MAAM,gBAAgB,EAAE,SAAS;IAAE,EAAE,EAAE,aAAa,CAAC;IAAC,KAAK,EAAE,MAAM,CAAA;CAAE,EAI3E,CAAC"}

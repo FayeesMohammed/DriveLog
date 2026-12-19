@@ -64,5 +64,6 @@ export declare class LicenceApplicationService {
     getPipeline(ctx: SchoolOperationContext, applicationType: LicenceApplicationType, branchId?: string | null): Promise<LicencePipelineSummaryDto>;
     getApplicationById(schoolId: string, applicationId: string): LicenceApplicationDto | null;
     getLlValidityRecordById(schoolId: string, recordId: string): LLValidityRecordDto | null;
+    listLlValidityRecords(schoolId: string, branchId?: string | null): LLValidityRecordDto[];
 }
 //# sourceMappingURL=licence-application.service.d.ts.map

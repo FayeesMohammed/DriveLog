@@ -143,6 +143,10 @@
 | `Notification` | Branch-scoped | Phase 17 | Yes | Optional | In-app inbox source of truth (`readStatus`: `UNREAD | READ`) |
 | `NotificationDeliveryAttempt` | School-owned | Phase 17 | Yes | No | Separate per-channel `deliveryStatus` & masked address |
 | `ScheduledReminderJob` | School-owned | Phase 17 | Yes | No | Idempotent cron tracker for 24h day-before lesson reminders |
+| `SharedAnalyticsSnapshot` | School-owned | Phase 18 | Yes | Optional | Expiring, revocable read-only aggregate KPI snapshots (zero PII) |
+| `ReportExportAudit` | School-owned | Phase 18 | Yes | Optional | Audit log for CSV/PDF/JSON exports |
+| `MigrationOrchestrationBatch` | Branch-scoped | Phase 20 | Yes | Yes | Staged migration batch status, errors & reconciliation summary |
+| `MigrationStagingRow` | School-owned | Phase 20 | Yes | No | Staged legacy rows keyed by `(schoolId, migrationBatchId, legacyRef)` |
 
 ## Migratable Entities (F-30)
 
@@ -179,3 +183,5 @@ All migratable entities must include `provenance` (`NATIVE | IMPORTED`, default 
 | `0016_phase15_finance_gst_disbursements` | Phase 15 | `TaxProfile`, `Invoice`, `InvoiceLineItem`, `InstalmentScheduleItem`, `Payment`, `Receipt`, `PaymentAllocation`, `CreditNote`, `GovernmentFeeRemittance`, `PayeeReference`, `Disbursement`, `OpeningBalanceMigrationRecord` | PostgreSQL RLS policies for Phase 15 school-owned tables | Prisma does not natively express PostgreSQL RLS policies |
 | `0017_phase16_payroll_payouts` | Phase 16 | `PayableBatch`, `PayrollEntry`, `PayrollLineItem`, `PayrollDeductionProposal` | PostgreSQL RLS policies for Phase 16 school-owned tables | Prisma does not natively express PostgreSQL RLS policies |
 | `0018_phase17_notifications` | Phase 17 | `NotificationTemplate`, `NotificationPreference`, `Notification`, `NotificationDeliveryAttempt`, `ScheduledReminderJob` | PostgreSQL RLS policies for Phase 17 tables (`NotificationTemplate` allows system rows where `schoolId IS NULL`) | Prisma does not natively express PostgreSQL RLS policies |
+| `0019_phase18_analytics_snapshots` | Phase 18 | `SharedAnalyticsSnapshot`, `ReportExportAudit` | PostgreSQL RLS policies for Phase 18 tables | Prisma does not natively express PostgreSQL RLS policies |
+| `0020_phase20_migration_orchestration` | Phase 20 | `MigrationOrchestrationBatch`, `MigrationStagingRow` | PostgreSQL RLS policies for Phase 20 migration staging tables | Prisma does not natively express PostgreSQL RLS policies |

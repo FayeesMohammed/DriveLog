@@ -102,6 +102,10 @@ Authoritative schemas live in [`packages/contracts/src/events.ts`](../../package
 | `DEDUCTION_PROPOSED` | v1 | Phase 16 | `phase16-payroll-service` | `NORMAL` | Required | `MANDATORY` |
 | `NOTIFICATION_DISPATCHED` | v1 | Phase 17 | `phase17-notification-service` | `NORMAL` | Required | `OPTIONAL` |
 | `NOTIFICATION_DELIVERY_FAILED` | v1 | Phase 17 | `phase17-notification-service` | `CRITICAL` | Required | `OPTIONAL` |
+| `ANALYTICS_SNAPSHOT_SHARED` | v1 | Phase 18 | `phase18-analytics-service` | `NORMAL` | Required | `OPTIONAL` |
+| `REPORT_EXPORTED` | v1 | Phase 18 | `phase18-analytics-service` | `NORMAL` | Required | `OPTIONAL` |
+| `MIGRATION_BATCH_COMMITTED` | v1 | Phase 20 | `phase20-migration-service` | `NORMAL` | Required | `MANDATORY` |
+| `MIGRATION_BATCH_ROLLED_BACK` | v1 | Phase 20 | `phase20-migration-service` | `CRITICAL` | Required | `MANDATORY` |
 | `reminder.schedule` | v1 | Phase 1 | `owning-business-phase` | `NORMAL` | Required | `OPTIONAL` |
 | `reminder.cancel` | v1 | Phase 1 | `owning-business-phase` | `NORMAL` | Required | `OPTIONAL` |
 

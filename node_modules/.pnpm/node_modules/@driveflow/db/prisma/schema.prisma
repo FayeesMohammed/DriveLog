@@ -3438,3 +3438,81 @@ model ScheduledReminderJob {
   @@unique([targetEntityId, reminderType, leadHours, scheduledFireAtUtc])
   @@index([schoolId, status, scheduledFireAtUtc])
 }
+
+// ============================================================
+// Phase 18: Dashboards, Exports & Read-Only Snapshot Sharing
+// ============================================================
+
+model SharedAnalyticsSnapshot {
+  id                   String    @id @default(cuid())
+  schoolId             String
+  branchId             String?
+  token                String    @unique
+  title                String
+  aggregatePayloadJson Json
+  textSummary          String
+  createdById          String
+  expiresAtUtc         DateTime
+  revokedAtUtc         DateTime?
+  createdAtUtc         DateTime  @default(now())
+
+  @@index([schoolId, expiresAtUtc])
+}
+
+model ReportExportAudit {
+  id            String   @id @default(cuid())
+  schoolId      String
+  branchId      String?
+  reportKey     String
+  format        String
+  rowCount      Int
+  filtersJson   Json
+  exportedById  String
+  exportedAtUtc DateTime @default(now())
+
+  @@index([schoolId, exportedAtUtc])
+}
+
+// ============================================================
+// Phase 20: Legacy Data Migration Orchestration & Reconciliation
+// ============================================================
+
+enum MigrationBatchStatus {
+  STAGED
+  PREVIEWED
+  VALIDATION_FAILED
+  COMMITTED
+  ROLLED_BACK
+}
+
+model MigrationOrchestrationBatch {
+  id                 String               @id @default(cuid())
+  schoolId           String
+  branchId           String
+  status             MigrationBatchStatus @default(STAGED)
+  totalRows          Int
+  errorsJson         Json
+  warningsJson       Json
+  reconciliationJson Json?
+  createdById        String
+  committedAtUtc     DateTime?
+  rolledBackAtUtc    DateTime?
+  createdAtUtc       DateTime             @default(now())
+
+  rows MigrationStagingRow[]
+
+  @@index([schoolId, status])
+}
+
+model MigrationStagingRow {
+  id               String @id @default(cuid())
+  schoolId         String
+  migrationBatchId String
+  legacyRef        String
+  payloadJson      Json
+  importedEntityId String?
+
+  batch MigrationOrchestrationBatch @relation(fields: [migrationBatchId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, migrationBatchId, legacyRef])
+}

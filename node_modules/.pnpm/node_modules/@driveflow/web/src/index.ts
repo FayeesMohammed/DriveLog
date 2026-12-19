@@ -15,3 +15,5 @@ export * from './official-tests.js';
 export * from './finance-console.js';
 export * from './payroll-console.js';
 export * from './notifications-inbox.js';
+export * from './analytics-dashboards.js';
+export * from './migration-console.js';

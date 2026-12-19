@@ -544,4 +544,8 @@ export class SessionExecutionService
   listWorkRecords(schoolId: string): CompletedWorkRecordDto[] {
     return [...this.workRecords.values()].filter((w) => w.schoolId === schoolId);
   }
+
+  listExecutions(schoolId: string): SessionExecutionDto[] {
+    return [...this.executions.values()].filter((e) => e.schoolId === schoolId);
+  }
 }
