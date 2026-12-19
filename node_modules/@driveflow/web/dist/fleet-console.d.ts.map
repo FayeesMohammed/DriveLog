@@ -1,0 +1,1 @@
+{"version":3,"file":"fleet-console.d.ts","sourceRoot":"","sources":["../src/fleet-console.ts"],"names":[],"mappings":"AAAA,MAAM,MAAM,YAAY,GACpB,yBAAyB,GACzB,qBAAqB,GACrB,8BAA8B,GAC9B,2BAA2B,GAC3B,4BAA4B,GAC5B,+BAA+B,GAC/B,kCAAkC,CAAC;AAEvC,eAAO,MAAM,eAAe,EAAE,SAAS;IAAE,EAAE,EAAE,YAAY,CAAC;IAAC,KAAK,EAAE,MAAM,CAAA;CAAE,EAQzE,CAAC"}

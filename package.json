@@ -6,11 +6,13 @@
   "packageManager": "pnpm@12.16.1",
   "scripts": {
     "build": "pnpm -r build",
-    "test": "tsc -p tests/tsconfig.json && node --test tests/dist/phase1/*.test.js",
+    "test": "tsc -p tests/tsconfig.json && node --test tests/dist/phase1/*.test.js tests/dist/phase2/*.test.js tests/dist/phase3/*.test.js tests/dist/phase4/*.test.js tests/dist/phase5/*.test.js tests/dist/phase6/*.test.js tests/dist/phase7/*.test.js tests/dist/phase8/*.test.js tests/dist/phase9/*.test.js tests/dist/phase10/*.test.js tests/dist/phase11/*.test.js",
     "typecheck": "pnpm -r typecheck",
     "ci:check-raw-sql": "node scripts/ci/check-raw-sql.mjs",
     "ci:check-provenance": "node scripts/ci/check-provenance.mjs",
-    "ci:check": "pnpm run ci:check-raw-sql && pnpm run ci:check-provenance"
+    "ci:check-permissions": "node scripts/ci/check-permissions.mjs",
+    "ci:check": "pnpm run ci:check-raw-sql && pnpm run ci:check-provenance && pnpm run ci:check-permissions",
+    "docs:generate-permissions": "node scripts/generate-permission-docs.mjs"
   },
   "devDependencies": {
     "@driveflow/api": "workspace:*",

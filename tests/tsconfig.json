@@ -4,5 +4,5 @@
     "outDir": "./dist",
     "rootDir": "."
   },
-  "include": ["phase1/**/*.ts"]
+  "include": ["phase1/**/*.ts", "phase2/**/*.ts", "phase3/**/*.ts", "phase4/**/*.ts", "phase5/**/*.ts", "phase6/**/*.ts", "phase7/**/*.ts", "phase8/**/*.ts", "phase9/**/*.ts", "phase10/**/*.ts", "phase11/**/*.ts"]
 }

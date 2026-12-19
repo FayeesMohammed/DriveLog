@@ -1,0 +1,1 @@
+{"version":3,"file":"scheduling-portal.d.ts","sourceRoot":"","sources":["../src/scheduling-portal.ts"],"names":[],"mappings":"AAAA,MAAM,MAAM,YAAY,GACpB,6BAA6B,GAC7B,0BAA0B,GAC1B,yBAAyB,GACzB,0BAA0B,GAC1B,gBAAgB,GAChB,iCAAiC,CAAC;AAEtC,eAAO,MAAM,eAAe,EAAE,SAAS;IAAE,EAAE,EAAE,YAAY,CAAC;IAAC,KAAK,EAAE,MAAM,CAAA;CAAE,EAOzE,CAAC"}

@@ -13,7 +13,19 @@
 | Audit Logging | Phase 1 | `@driveflow/api` (`InMemoryAuditLogService`) | Append-only, PII-scrubbed |
 | PII-Safe Logging | Phase 1 | `@driveflow/api` (`PiiSafeLogger`) | Automatic redaction & correlation IDs |
 | Offline Request Queue | Phase 1 | `@driveflow/web` (`OfflineRequestQueue`) | `PENDING_LOCAL`, `CONFIRMED`, `FAILED` |
-| Permissions & RBAC Resolution | Phase 2 | `IPermissionResolverPort` | `PENDING_INTEGRATION` (Fake adapter in Phase 1) |
-| Initial Notification Integration Slice | Phase 2 | Phase 2 Core Slice | `PENDING_INTEGRATION` |
-| Settings Business Registry | Phase 3 | `ISettingsService` (Phase 1 lookup) | Phase 3 defines business keys |
+| Permissions & RBAC Resolution | Phase 2 | `@driveflow/contracts` (`CANONICAL_PERMISSIONS`), `@driveflow/api` (`AuthorizationService`, `RolesService`) | Implemented in Phase 2 |
+| Authentication, Sessions, MFA, OTP, Recovery | Phase 2 | `@driveflow/api` (`PasswordService`, `MfaService`, `OtpService`, `SessionService`, `PasswordRecoveryService`) | Implemented in Phase 2 |
+| Account Provisioning & Invitations | Phase 2 | `@driveflow/api` (`ProvisioningService`) | Consumes Phase 6/17 ports |
+| Separation of Duties & Two-Person Exceptional Access | Phase 2 | `@driveflow/api` (`SeparationOfDutiesService`, `TwoPersonExceptionalAccessService`) | Implemented in Phase 2 |
+| Federated Search Framework & User Search | Phase 2 | `@driveflow/api` (`FederatedSearchService`, `UserSearchProvider`) | Domain providers owned by Phases 6 & 7 |
+| Initial Notification Integration Slice | Phase 2 | `IOtpDeliveryPort`, `IInvitationDeliveryPort` | `PENDING_INTEGRATION` (Phase 17 adapters) |
+| Settings Business Registry | Phase 3 | `@driveflow/contracts` (`PHASE3_SETTING_DEFINITIONS`), `@driveflow/api` (`SchoolSettingsService`, `OperatingScheduleService`, `SessionOutcomeMatrixService`, `LicenceRulesService`) | Single source of truth for school/branch settings, shifts, outcome matrix & licence rules |
+| Courses, Packages, Standalone Products, Add-ons & Pricing Snapshots | Phase 4 | `@driveflow/contracts` (`phase4-courses.ts`), `@driveflow/api` (`CourseCatalogService`) | Owns `isGovernmentFee`, `dueBeforeTest`, `requiresLicenceTrack`, `nextCoursePathway`, immutable `PricingSnapshot` |
+| Enquiries, Public Intake, Follow-ups, Trials, Admissions & Mobile Signatures | Phase 5 | `@driveflow/contracts` (`phase5-enquiries.ts`), `@driveflow/api` (`EnquiryService`, `AdmissionService`) | Consumes Phase 6/9/15 ports (`PENDING_INTEGRATION`) |
+| Student Profiles, Guardians, Consent & Documents | Phase 6 | `@driveflow/contracts` (`phase6-students.ts`), `@driveflow/api` (`StudentProfileService`, `StudentSearchProvider`) | Implements `IStudentProfilePort` and `IGuardianLinkLookupPort` |
+| Instructors, Qualifications, Shifts, Leave, Handover & Payout Agreements | Phase 7 | `@driveflow/contracts` (`phase7-instructors.ts`), `@driveflow/api` (`InstructorService`, `PayoutAgreementService`, `InstructorSearchProvider`) | Authoritative availability contract for Phase 9; implements `IAssignmentLookupPort` |
+| Fleet, Simulators, Inspections, Breakdowns & Traffic Fines | Phase 8 | `@driveflow/contracts` (`phase8-fleet.ts`), `@driveflow/api` (`FleetService`) | Owns `hasDualControl`, `SimulatorResource`, `VehicleFine`, and repeat-breakdown/running-cost reports |
+| Unified Scheduling, Self-Booking, Entitlement Ledger, Waitlists & Disruptions | Phase 9 | `@driveflow/contracts` (`phase9-scheduling.ts`), `@driveflow/api` (`SchedulingService`, `EntitlementLedgerService`) | Sole owner of all 6 booking types, canonical entitlement ledger & Phase 20 migration adjustment hook |
+| Live Session Execution, Checklists, SOS, Group Attendance & CompletedWorkRecord | Phase 10 | `@driveflow/contracts` (`phase10-sessions.ts`), `@driveflow/api` (`SessionExecutionService`) | Implements `ISessionExecutionLookupPort` (Phase 8) and `IPractisedVehicleHistoryPort` (Phase 9) |
+| Driving Progress, Versioned Skill Catalogue & 3-Role Dashboards | Phase 11 | `@driveflow/contracts` (`phase11-progress.ts`), `@driveflow/api` (`DrivingProgressService`) | Consumes Phase 14 outcome enum (`PASS | NEEDS_IMPROVEMENT | INCOMPLETE | INCONCLUSIVE`) without emitting post-pass triggers |
 | Full Notification Delivery & Channels | Phase 17 | `INotificationDeliveryPort` | `PENDING_INTEGRATION` (Fake adapter in Phase 1) |

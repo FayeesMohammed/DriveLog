@@ -75,9 +75,73 @@ enum SettingScope {
 }
 
 enum ExceptionalAccessStatus {
+  PENDING_APPROVAL
   ACTIVE
   EXPIRED
   REVOKED
+}
+
+enum MembershipKind {
+  STAFF
+  STUDENT
+  GUARDIAN
+}
+
+enum AccountStatus {
+  PROVISIONED
+  INVITED
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum ProfileType {
+  STUDENT
+  INSTRUCTOR
+  GUARDIAN
+}
+
+enum OtpPurpose {
+  LOGIN
+  INVITE_ACCEPT
+  RECOVERY
+}
+
+enum PermissionAudience {
+  PLATFORM
+  STAFF
+  SELF_SERVICE
+}
+
+enum PermissionRisk {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum PermissionStatus {
+  ACTIVE
+  DEPRECATED
+  REMOVED
+}
+
+enum ScopeKind {
+  SCHOOL
+  BRANCH
+  OWN
+  ASSIGNED
+  LINKED
+}
+
+enum BranchRestrictionMode {
+  ALL_BRANCHES
+  SELECTED
+}
+
+enum StudentAccountProvisioningMode {
+  MANUAL
+  ON_ENROLLMENT
 }
 
 // ============================================================================
@@ -88,24 +152,30 @@ model PlatformAdmin {
   id                     String                   @id @default(cuid())
   email                  String                   @unique
   fullName               String
+  passwordHash           String?
   role                   PlatformRole             @default(PLATFORM_OPERATOR)
   isActive               Boolean                  @default(true)
+  securityVersion        Int                      @default(1)
   createdAt              DateTime                 @default(now())
   updatedAt              DateTime                 @updatedAt
   exceptionalAccessGrants ExceptionalAccessGrant[]
 }
 
 model ExceptionalAccessGrant {
-  id              String                  @id @default(cuid())
-  platformAdminId String
-  schoolId        String
-  reason          String
-  scope           String[]
-  status          ExceptionalAccessStatus @default(ACTIVE)
-  expiresAt       DateTime
-  grantedAt       DateTime                @default(now())
-  revokedAt       DateTime?
-  revokedReason   String?
+  id                        String                  @id @default(cuid())
+  platformAdminId           String
+  approvedByPlatformAdminId String?
+  schoolId                  String
+  reason                    String
+  scope                     String[]
+  dataClasses               String[]
+  isReadOnly                Boolean                 @default(true)
+  status                    ExceptionalAccessStatus @default(PENDING_APPROVAL)
+  expiresAt                 DateTime
+  grantedAt                 DateTime                @default(now())
+  approvedAt                DateTime?
+  revokedAt                 DateTime?
+  revokedReason             String?
 
   platformAdmin PlatformAdmin @relation(fields: [platformAdminId], references: [id])
   school        School        @relation(fields: [schoolId], references: [id])
@@ -115,13 +185,24 @@ model ExceptionalAccessGrant {
 }
 
 model User {
-  id                String             @id @default(cuid())
-  email             String             @unique
-  fullName          String
-  isActive          Boolean            @default(true)
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
-  schoolMemberships SchoolMembership[]
+  id                  String             @id @default(cuid())
+  email               String?            @unique
+  phoneE164           String?            @unique
+  fullName            String
+  passwordHash        String?
+  status              AccountStatus      @default(PROVISIONED)
+  isActive            Boolean            @default(true)
+  mustChangePassword  Boolean            @default(false)
+  securityVersion     Int                @default(1)
+  failedLoginAttempts Int                @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  schoolMemberships   SchoolMembership[]
+  profileLinks        UserProfileLink[]
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  mfaCredentials      MfaCredential[]
 }
 
 // ============================================================================
@@ -146,6 +227,29 @@ model School {
   storedFiles             StoredFile[]
   idempotencyRecords      IdempotencyRecord[]
   settings                Setting[]
+  roles                   Role[]
+  securityPolicy          SecurityPolicy?
+  sodWaivers              SoDWaiver[]
+  schoolSettings          SchoolSetting[]
+  branchSettingOverrides  BranchSettingOverride[]
+  operatingShifts         OperatingShift[]
+  schoolHolidays          SchoolHoliday[]
+  outcomeMatrixVersions   SessionOutcomeMatrixVersion[]
+  licenceRuleTemplates    LicenceRuleTemplate[]
+  courseCategories        CourseCategory[]
+  courseProducts          CourseProduct[]
+  addonServices           AddonService[]
+  pricingVersions         PricingVersion[]
+  pricingSnapshots        PricingSnapshot[]
+  enquiries               Enquiry[]
+  admissionApplications   AdmissionApplication[]
+  studentProfiles         StudentProfile[]
+  guardianProfiles        GuardianProfile[]
+  instructorProfiles      InstructorProfile[]
+  vehicles                Vehicle[]
+  simulatorResources      SimulatorResource[]
+  bookings                Booking[]
+  entitlementGrants       EntitlementGrant[]
 }
 
 model Branch {
@@ -166,6 +270,9 @@ model Branch {
   branchAssignments BranchAssignment[]
   storedFiles       StoredFile[]
   settings          Setting[]
+  settingOverrides  BranchSettingOverride[]
+  operatingShifts   OperatingShift[]
+  schoolHolidays    SchoolHoliday[]
 
   @@unique([id, schoolId])
   @@index([schoolId, status])
@@ -176,21 +283,28 @@ model Branch {
 // ============================================================================
 
 model SchoolMembership {
-  id          String     @id @default(cuid())
-  userId      String
-  schoolId    String
-  role        SchoolRole
-  allBranches Boolean    @default(false)
-  isActive    Boolean    @default(true)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  id              String         @id @default(cuid())
+  userId          String
+  schoolId        String
+  kind            MembershipKind @default(STAFF)
+  role            SchoolRole
+  status          AccountStatus  @default(PROVISIONED)
+  allBranches     Boolean        @default(false)
+  isActive        Boolean        @default(true)
+  securityVersion Int            @default(1)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
-  user              User               @relation(fields: [userId], references: [id])
-  school            School             @relation(fields: [schoolId], references: [id])
+  user              User                  @relation(fields: [userId], references: [id])
+  school            School                @relation(fields: [schoolId], references: [id])
   branchAssignments BranchAssignment[]
+  userRoles         UserRole[]
+  directGrants      UserPermissionGrant[]
+  sessions          Session[]
 
   @@unique([userId, schoolId])
   @@index([schoolId, role])
+  @@index([schoolId, kind, status])
 }
 
 model BranchAssignment {
@@ -365,4 +479,1786 @@ model MigrationBatch {
   createdAt   DateTime @default(now())
 
   @@index([schoolId, createdAt])
+}
+
+// ============================================================================
+// PHASE 2: AUTHENTICATION, RBAC, SCOPES, SESSIONS, MFA, OTP, SOD & POLICY
+// ============================================================================
+
+model UserProfileLink {
+  id          String      @id @default(cuid())
+  userId      String
+  schoolId    String
+  profileType ProfileType
+  profileId   String
+  createdAt   DateTime    @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, schoolId, profileType])
+  @@unique([schoolId, profileType, profileId])
+  @@index([schoolId, userId])
+}
+
+model Permission {
+  key                        String             @id
+  displayName                String
+  description                String
+  module                     String
+  owningPhase                String
+  audience                   PermissionAudience
+  allowedScopeKinds          ScopeKind[]
+  risk                       PermissionRisk
+  sensitive                  Boolean            @default(false)
+  requiresSeparationOfDuties Boolean            @default(false)
+  assignableToCustomRoles    Boolean            @default(true)
+  status                     PermissionStatus   @default(ACTIVE)
+  replacedBy                 String?
+  introducedIn               String
+  updatedAt                  DateTime           @updatedAt
+}
+
+model Role {
+  id                     String   @id @default(cuid())
+  schoolId               String
+  key                    String
+  name                   String
+  description            String?
+  isSystem               Boolean  @default(false)
+  isActive               Boolean  @default(true)
+  defaultAllBranches     Boolean  @default(false)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  school      School           @relation(fields: [schoolId], references: [id])
+  permissions RolePermission[]
+  versions    RoleVersion[]
+  userRoles   UserRole[]
+
+  @@unique([schoolId, name])
+  @@unique([schoolId, key])
+  @@index([schoolId, isActive])
+}
+
+model RoleVersion {
+  id            String   @id @default(cuid())
+  roleId        String
+  versionNumber Int
+  changedBy     String
+  diffJson      Json
+  createdAt     DateTime @default(now())
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, versionNumber])
+}
+
+model RolePermission {
+  id            String    @id @default(cuid())
+  roleId        String
+  permissionKey String
+  scopeKind     ScopeKind
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionKey])
+}
+
+model UserRole {
+  id                    String                @id @default(cuid())
+  membershipId          String
+  schoolId              String
+  roleId                String
+  branchRestrictionMode BranchRestrictionMode @default(ALL_BRANCHES)
+  assignedAt            DateTime              @default(now())
+
+  membership SchoolMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  role       Role             @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, roleId])
+  @@index([schoolId, membershipId])
+}
+
+model UserPermissionGrant {
+  id            String    @id @default(cuid())
+  membershipId  String
+  schoolId      String
+  permissionKey String
+  scopeKind     ScopeKind
+  expiresAt     DateTime?
+  grantedBy     String
+  createdAt     DateTime  @default(now())
+
+  membership SchoolMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, membershipId])
+  @@index([expiresAt])
+}
+
+model RefreshTokenFamily {
+  id           String    @id @default(cuid())
+  userId       String
+  membershipId String?
+  revokedAt    DateTime?
+  revokedReason String?
+  createdAt    DateTime  @default(now())
+
+  sessions Session[]
+
+  @@index([userId])
+}
+
+model Session {
+  id              String    @id @default(cuid())
+  userId          String
+  membershipId    String?
+  familyId        String
+  securityVersion Int
+  isPlatform      Boolean   @default(false)
+  deviceLabel     String?
+  ipPrefix        String?
+  userAgent       String?
+  refreshHash     String    @unique
+  expiresAt       DateTime
+  lastSeenAt      DateTime  @default(now())
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  user       User               @relation(fields: [userId], references: [id])
+  membership SchoolMembership?  @relation(fields: [membershipId], references: [id])
+  family     RefreshTokenFamily @relation(fields: [familyId], references: [id])
+
+  @@index([userId, revokedAt])
+  @@index([familyId])
+}
+
+model OtpChallenge {
+  id             String     @id @default(cuid())
+  schoolId       String
+  identifierE164 String
+  purpose        OtpPurpose
+  codeHash       String
+  attempts       Int        @default(0)
+  expiresAt      DateTime
+  consumedAt     DateTime?
+  voidedAt       DateTime?
+  createdAt      DateTime   @default(now())
+
+  @@index([identifierE164, purpose, schoolId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([expiresAt])
+}
+
+model MfaCredential {
+  id                  String    @id @default(cuid())
+  userId              String
+  totpSecretEncrypted String
+  recoveryCodeHashes  String[]
+  enabledAt           DateTime  @default(now())
+  revokedAt           DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model SecurityPolicy {
+  schoolId                   String                         @id
+  requireMfaForSensitiveRoles Boolean                       @default(true)
+  allowInstructorPhoneOtp    Boolean                        @default(false)
+  studentAccountProvisioning StudentAccountProvisioningMode @default(ON_ENROLLMENT)
+  sessionIdleMinutes         Int                            @default(60)
+  sessionAbsoluteMinutes     Int                            @default(1440)
+  updatedAt                  DateTime                       @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id])
+}
+
+model SoDWaiver {
+  id         String   @id @default(cuid())
+  schoolId   String
+  ruleKey    String
+  reason     String
+  approvedBy String
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  school School @relation(fields: [schoolId], references: [id])
+
+  @@index([schoolId, ruleKey, isActive])
+}
+
+// ============================================================================
+// PHASE 3: SCHOOL SETTINGS, SHIFTS, OUTCOME MATRIX & LICENCE RULES
+// ============================================================================
+
+model SchoolSetting {
+  id               String    @id @default(cuid())
+  schoolId         String
+  key              String
+  valueJson        Json
+  version          Int       @default(1)
+  isStarterDefault Boolean   @default(false)
+  confirmedBy      String?
+  confirmedAt      DateTime?
+  updatedBy        String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id])
+
+  @@unique([schoolId, key])
+  @@index([schoolId])
+}
+
+model BranchSettingOverride {
+  id        String   @id @default(cuid())
+  schoolId  String
+  branchId  String
+  key       String
+  valueJson Json
+  version   Int      @default(1)
+  updatedBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id])
+  branch Branch @relation(fields: [branchId, schoolId], references: [id, schoolId])
+
+  @@unique([branchId, schoolId, key])
+  @@index([schoolId, branchId])
+}
+
+model OperatingShift {
+  id        String   @id @default(cuid())
+  schoolId  String
+  branchId  String?
+  name      String
+  startTime String
+  endTime   String
+  isBreak   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  school School  @relation(fields: [schoolId], references: [id])
+  branch Branch? @relation(fields: [branchId, schoolId], references: [id, schoolId])
+
+  @@index([schoolId, branchId])
+}
+
+model SchoolHoliday {
+  id                  String   @id @default(cuid())
+  schoolId            String
+  branchId            String?
+  date                String
+  label               String
+  isSpecialWorkingDay Boolean  @default(false)
+  customShiftsJson    Json?
+  createdAt           DateTime @default(now())
+
+  school School  @relation(fields: [schoolId], references: [id])
+  branch Branch? @relation(fields: [branchId, schoolId], references: [id, schoolId])
+
+  @@unique([schoolId, branchId, date])
+  @@index([schoolId, date])
+}
+
+model SessionOutcomeMatrixVersion {
+  id           String   @id @default(cuid())
+  schoolId     String
+  version      Int
+  isReferenced Boolean  @default(false)
+  rulesJson    Json
+  createdBy    String
+  createdAt    DateTime @default(now())
+
+  school School @relation(fields: [schoolId], references: [id])
+
+  @@unique([schoolId, version])
+  @@index([schoolId, version])
+}
+
+model LicenceRuleTemplate {
+  id                  String   @id @default(cuid())
+  schoolId            String
+  jurisdictionCode    String
+  jurisdictionName    String
+  licenceCategoryCode String
+  createdAt           DateTime @default(now())
+
+  school   School               @relation(fields: [schoolId], references: [id])
+  versions LicenceRuleVersion[]
+
+  @@unique([schoolId, jurisdictionCode, licenceCategoryCode])
+  @@index([schoolId])
+}
+
+model LicenceRuleVersion {
+  id                      String    @id @default(cuid())
+  templateId              String
+  schoolId                String
+  version                 Int
+  minAgeYears             Int
+  llValidityDays          Int       @default(180)
+  dlWaitAfterLlDays       Int       @default(30)
+  dlTestWaitAfterFailDays Int       @default(7)
+  maxRetestAttempts       Int?
+  expiryReminderLeadDays  Int[]
+  waitPeriodEndNotifyDays Int[]
+  requiredDocumentsJson   Json
+  effectiveFrom           DateTime
+  effectiveTo             DateTime?
+  isStarterDefault        Boolean   @default(false)
+  isReferenced            Boolean   @default(false)
+  confirmedBy             String?
+  confirmedAt             DateTime?
+  createdAt               DateTime  @default(now())
+
+  template LicenceRuleTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, version])
+  @@index([schoolId, templateId])
+}
+
+model SettingsAuditLog {
+  id            String   @id @default(cuid())
+  schoolId      String
+  branchId      String?
+  actorUserId   String
+  entityType    String
+  entityId      String
+  action        String
+  beforeJson    Json?
+  afterJson     Json?
+  correlationId String
+  createdAt     DateTime @default(now())
+
+  @@index([schoolId, createdAt])
+}
+
+// ============================================================================
+// PHASE 4: COURSE BUILDER, PACKAGES, STANDALONE PRODUCTS, ADD-ONS & PRICING
+// ============================================================================
+
+enum ProductType {
+  COURSE_PACKAGE
+  PAY_PER_LESSON
+  REFRESHER
+  ADD_ON_SERVICE
+  LICENCE_SERVICE_ONLY
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum TransmissionType {
+  MANUAL
+  AUTOMATIC
+  ANY
+  NOT_APPLICABLE
+}
+
+enum FeeComponentType {
+  TUITION
+  SIMULATOR
+  THEORY
+  PICKUP
+  LICENCE_ASSISTANCE
+  GOVT_RTO_FEE
+  TEST_DAY_VEHICLE
+  ADD_ON
+  OTHER
+}
+
+model CourseCategory {
+  id        String   @id @default(cuid())
+  schoolId  String
+  name      String
+  code      String
+  createdAt DateTime @default(now())
+
+  school   School          @relation(fields: [schoolId], references: [id])
+  products CourseProduct[]
+
+  @@unique([schoolId, code])
+}
+
+model CourseProduct {
+  id                            String           @id @default(cuid())
+  schoolId                      String
+  branchScope                   String           @default("ALL_BRANCHES")
+  branchIds                     String[]
+  productType                   ProductType
+  name                          String
+  code                          String
+  description                   String
+  categoryId                    String?
+  status                        ProductStatus    @default(DRAFT)
+  vehicleCategory               String
+  transmissionType              TransmissionType @default(ANY)
+  requiresDualControl           Boolean          @default(false)
+  applicableLicenceCategoryCode String?
+  requiresLicenceTrack          Boolean          @default(true)
+  entitlementTemplateJson       Json
+  capabilitiesJson              Json
+  extraPracticalLessonRate      Decimal?         @db.Decimal(12, 2)
+  createdAt                     DateTime         @default(now())
+  updatedAt                     DateTime         @updatedAt
+
+  school          School              @relation(fields: [schoolId], references: [id])
+  category        CourseCategory?     @relation(fields: [categoryId], references: [id])
+  pricingVersions PricingVersion[]
+  pathwaysFrom    NextCoursePathway[] @relation("PathwaySource")
+  pathwaysTo      NextCoursePathway[] @relation("PathwayTarget")
+
+  @@unique([schoolId, code])
+  @@index([schoolId, status, productType])
+}
+
+model NextCoursePathway {
+  id              String  @id @default(cuid())
+  schoolId        String
+  sourceProductId String
+  targetProductId String
+  displayOrder    Int
+  displayPitch    String?
+  discountNote    String?
+
+  sourceProduct CourseProduct @relation("PathwaySource", fields: [sourceProductId], references: [id], onDelete: Cascade)
+  targetProduct CourseProduct @relation("PathwayTarget", fields: [targetProductId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceProductId, targetProductId])
+  @@index([schoolId, sourceProductId])
+}
+
+model AddonService {
+  id                    String        @id @default(cuid())
+  schoolId              String
+  branchScope           String        @default("ALL_BRANCHES")
+  branchIds             String[]
+  name                  String
+  code                  String
+  status                ProductStatus @default(ACTIVE)
+  feeComponentJson      Json
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id])
+
+  @@unique([schoolId, code])
+  @@index([schoolId, status])
+}
+
+model PricingVersion {
+  id              String    @id @default(cuid())
+  schoolId        String
+  productId       String
+  versionNumber   Int
+  effectiveFrom   DateTime
+  effectiveTo     DateTime?
+  totalBaseAmount Decimal   @db.Decimal(12, 2)
+  currency        String
+  isReferenced    Boolean   @default(false)
+  createdBy       String
+  createdAt       DateTime  @default(now())
+
+  school        School         @relation(fields: [schoolId], references: [id])
+  product       CourseProduct  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  feeComponents FeeComponent[]
+
+  @@unique([productId, versionNumber])
+  @@index([schoolId, productId])
+}
+
+model FeeComponent {
+  id                    String           @id @default(cuid())
+  pricingVersionId      String
+  schoolId              String
+  name                  String
+  description           String
+  componentType         FeeComponentType
+  amount                Decimal          @db.Decimal(12, 2)
+  currency              String
+  taxClassificationCode String
+  isGovernmentFee       Boolean          @default(false)
+  dueBeforeTest         Boolean          @default(false)
+  isOptional            Boolean          @default(false)
+  isIncludedInBase      Boolean          @default(true)
+
+  pricingVersion PricingVersion @relation(fields: [pricingVersionId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, pricingVersionId])
+}
+
+model PricingSnapshot {
+  id                       String      @id @default(cuid())
+  schoolId                 String
+  branchId                 String
+  productId                String
+  productType              ProductType
+  pricingVersionId         String
+  pricingVersionNumber     Int
+  lineItemsJson            Json
+  totalAmount              Decimal     @db.Decimal(12, 2)
+  governmentFeeTotal       Decimal     @db.Decimal(12, 2)
+  dueBeforeTestTotal       Decimal     @db.Decimal(12, 2)
+  currency                 String
+  entitlementTemplateJson  Json
+  capabilitiesJson         Json
+  extraPracticalLessonRate Decimal     @db.Decimal(12, 2)
+  requiresLicenceTrack     Boolean
+  vehicleCategory          String
+  requiresDualControl      Boolean
+  asOfDate                 DateTime
+  createdAt                DateTime    @default(now())
+
+  school School @relation(fields: [schoolId], references: [id])
+
+  @@index([schoolId, branchId])
+  @@index([schoolId, productId])
+}
+
+// ============================================================================
+// PHASE 5: ENQUIRIES, PUBLIC INTAKE, FOLLOW-UPS, TRIALS & ADMISSIONS
+// ============================================================================
+
+enum ExistingLicenceStatus {
+  NONE
+  HAS_LL
+  HAS_DL
+}
+
+enum InstructorGenderPreference {
+  ANY
+  WOMAN
+  MAN
+}
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  FOLLOW_UP_REQUIRED
+  TRIAL_OFFERED
+  TRIAL_BOOKED
+  TRIAL_COMPLETED
+  INTERESTED
+  ADMISSION_IN_PROGRESS
+  CONVERTED
+  NOT_INTERESTED
+  LOST
+}
+
+enum FollowUpChannel {
+  CALL
+  WHATSAPP
+  EMAIL
+  IN_PERSON
+}
+
+enum FollowUpStatus {
+  PENDING
+  COMPLETED
+  MISSED
+  CANCELLED
+}
+
+enum TrialOutcome {
+  INTERESTED
+  NOT_INTERESTED
+  FOLLOW_UP_REQUIRED
+  READY_FOR_ADMISSION
+  TRIAL_CANCELLED
+  TRIAL_NOT_ATTENDED
+}
+
+enum AdmissionStatus {
+  DRAFT
+  PENDING_DOCUMENTS_OR_SIGNATURE
+  APPROVED
+  ENROLLED
+  DECLINED
+}
+
+enum SignatureSignerRole {
+  STUDENT
+  GUARDIAN
+  AUTHORIZED_REPRESENTATIVE
+}
+
+enum SignatureAcceptanceStatus {
+  PENDING
+  SIGNED
+  DECLINED
+  SUPERSEDED
+}
+
+model Enquiry {
+  id                           String                     @id @default(cuid())
+  schoolId                     String
+  preferredBranchId            String
+  source                       String
+  fullName                     String
+  phoneE164                    String
+  email                        String?
+  dateOfBirth                  String?
+  interestedProductId          String?
+  licenceCategoryCode          String?
+  preferredTransmission        TransmissionType           @default(ANY)
+  existingLicenceStatus        ExistingLicenceStatus      @default(NONE)
+  existingLicenceNumber        String?
+  existingLicenceExpiryDate    String?
+  preferredPickupLocation      String?
+  homeAddress                  String?
+  preferredInstructorGender    InstructorGenderPreference @default(ANY)
+  preferredTimeWindow          String?
+  preferredCommunicationChannel String                    @default("IN_APP")
+  assignedStaffId              String?
+  notes                        String?
+  status                       EnquiryStatus              @default(NEW)
+  createdAt                    DateTime                   @default(now())
+  updatedAt                    DateTime                   @updatedAt
+
+  school        School                 @relation(fields: [schoolId], references: [id])
+  statusHistory EnquiryStatusHistory[]
+  followUps     FollowUp[]
+  trialRequests TrialRequest[]
+
+  @@index([schoolId, preferredBranchId, status])
+  @@index([schoolId, phoneE164])
+}
+
+model EnquiryStatusHistory {
+  id         String         @id @default(cuid())
+  schoolId   String
+  enquiryId  String
+  fromStatus EnquiryStatus?
+  toStatus   EnquiryStatus
+  changedBy  String
+  note       String?
+  createdAt  DateTime       @default(now())
+
+  enquiry Enquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, enquiryId])
+}
+
+model FollowUp {
+  id              String          @id @default(cuid())
+  schoolId        String
+  branchId        String
+  enquiryId       String
+  scheduledAtUtc  DateTime
+  channel         FollowUpChannel
+  assignedStaffId String
+  notes           String?
+  status          FollowUpStatus  @default(PENDING)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  enquiry Enquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, assignedStaffId, status, scheduledAtUtc])
+}
+
+model TrialRequest {
+  id                         String        @id @default(cuid())
+  schoolId                   String
+  branchId                   String
+  enquiryId                  String
+  bookingId                  String?
+  trialFeeSnapshotJson       Json
+  outcome                    TrialOutcome?
+  executionConfirmedByPhase10 Boolean      @default(false)
+  createdAt                  DateTime      @default(now())
+  updatedAt                  DateTime      @updatedAt
+
+  enquiry Enquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, enquiryId])
+}
+
+model AdmissionApplication {
+  id                        String                     @id @default(cuid())
+  schoolId                  String
+  branchId                  String
+  sourceEnquiryId           String?
+  targetProductId           String
+  targetProductType         ProductType
+  fullName                  String
+  phoneE164                 String
+  email                     String?
+  dateOfBirth               String?
+  homeAddress               String?
+  preferredPickupLocation   String?
+  preferredInstructorGender InstructorGenderPreference @default(ANY)
+  preferredTimeWindow       String?
+  existingLicenceStatus     ExistingLicenceStatus      @default(NONE)
+  existingLicenceNumber     String?
+  existingLicenceExpiryDate String?
+  requiredDocumentTypes     String[]
+  verifiedDocumentRefsJson  Json
+  requiresGuardianSignature Boolean                    @default(false)
+  status                    AdmissionStatus            @default(DRAFT)
+  studentId                 String?
+  pricingSnapshotId         String?
+  enrollmentId              String?
+  purchaseId                String?
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
+
+  school     School               @relation(fields: [schoolId], references: [id])
+  signatures AdmissionSignature[]
+
+  @@index([schoolId, branchId, status])
+}
+
+model AdmissionSignature {
+  id                     String                    @id @default(cuid())
+  schoolId               String
+  admissionApplicationId String
+  termsVersion           String
+  signerName             String
+  signerRole             SignatureSignerRole
+  signedAt               DateTime
+  signatureMethod        String
+  fileRef                String
+  acceptanceStatus       SignatureAcceptanceStatus @default(SIGNED)
+
+  application AdmissionApplication @relation(fields: [admissionApplicationId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, admissionApplicationId])
+}
+
+model Enrollment {
+  id                     String   @id @default(cuid())
+  schoolId               String
+  branchId               String
+  studentId              String
+  admissionApplicationId String   @unique
+  productId              String
+  pricingSnapshotId      String
+  invoiceId              String?
+  createdAt              DateTime @default(now())
+
+  @@index([schoolId, branchId, studentId])
+}
+
+// ============================================================================
+// PHASE 6: STUDENT PROFILES, GUARDIAN RELATIONSHIPS, CONSENT & DOCUMENTS
+// ============================================================================
+
+enum StudentStatus {
+  ACTIVE
+  ARCHIVED
+  MERGED
+}
+
+enum DocumentVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+model StudentProfile {
+  id                         String                     @id @default(cuid())
+  schoolId                   String
+  preferredBranchId          String
+  registrationNumber         String
+  fullName                   String
+  phoneE164                  String?
+  email                      String?
+  dateOfBirth                String?
+  homeAddress                String?
+  preferredPickupLocation    String?
+  preferredInstructorGender  InstructorGenderPreference @default(ANY)
+  preferredTimeWindow        String?
+  existingLicenceStatus      ExistingLicenceStatus      @default(NONE)
+  existingLicenceNumber      String?
+  existingLicenceExpiryDate  String?
+  emergencyContactsJson      Json
+  notes                      String?
+  status                     StudentStatus              @default(ACTIVE)
+  createdAt                  DateTime                   @default(now())
+  updatedAt                  DateTime                   @updatedAt
+
+  school        School                @relation(fields: [schoolId], references: [id])
+  guardianLinks GuardianStudentLink[]
+  documents     StudentDocument[]
+
+  @@unique([schoolId, registrationNumber])
+  @@index([schoolId, preferredBranchId, status])
+  @@index([schoolId, phoneE164])
+}
+
+model GuardianProfile {
+  id                String   @id @default(cuid())
+  schoolId          String
+  fullName          String
+  phoneE164         String
+  email             String?
+  relationshipLabel String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  school       School                @relation(fields: [schoolId], references: [id])
+  studentLinks GuardianStudentLink[]
+
+  @@index([schoolId, phoneE164])
+}
+
+model GuardianStudentLink {
+  id                String    @id @default(cuid())
+  schoolId          String
+  guardianId        String
+  guardianUserId    String?
+  studentId         String
+  enabled           Boolean   @default(true)
+  flags             String[]
+  consentRecordedAt DateTime?
+  consentRecordedBy String?
+  createdAt         DateTime  @default(now())
+
+  guardian GuardianProfile @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+  student  StudentProfile  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, guardianId, studentId])
+  @@index([schoolId, guardianUserId])
+}
+
+model StudentDocument {
+  id                 String                     @id @default(cuid())
+  schoolId           String
+  branchId           String?
+  studentId          String
+  documentType       String
+  fileId             String
+  verificationStatus DocumentVerificationStatus @default(PENDING)
+  verifiedBy         String?
+  verifiedAt         DateTime?
+  rejectionReason    String?
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, studentId, verificationStatus])
+}
+
+model DocumentRequirement {
+  id            String   @id @default(cuid())
+  schoolId      String
+  documentType  String
+  displayName   String
+  isMandatory   Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  @@unique([schoolId, documentType])
+}
+
+// ============================================================================
+// PHASE 7: INSTRUCTORS, QUALIFICATIONS, SHIFTS, LEAVE, HANDOVER & PAYOUTS
+// ============================================================================
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  TEMPORARY
+}
+
+enum InstructorOperationalStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  ON_LEAVE
+}
+
+enum InstructorGender {
+  WOMAN
+  MAN
+  NON_BINARY
+  PREFER_NOT_TO_SAY
+}
+
+enum QualificationVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  EXPIRED
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum PayoutRateType {
+  FIXED_MONTHLY
+  HOURLY
+  PER_PRACTICAL_LESSON
+  PER_SIMULATOR_SESSION
+  PER_GROUP_THEORY_SESSION
+  PERCENTAGE
+  CUSTOM
+}
+
+model InstructorProfile {
+  id                       String                      @id @default(cuid())
+  schoolId                 String
+  userId                   String
+  employeeId               String
+  fullName                 String
+  branchIds                String[]
+  joiningDate              DateTime
+  employmentType           EmploymentType              @default(FULL_TIME)
+  operationalStatus        InstructorOperationalStatus @default(ACTIVE)
+  gender                   InstructorGender?
+  vehicleCategoriesTaught  String[]
+  licenceCategoriesTaught  String[]
+  transmissionsTaught      TransmissionType[]
+  languagesSpoken          String[]
+  createdAt                DateTime                    @default(now())
+  updatedAt                DateTime                    @updatedAt
+
+  school         School                      @relation(fields: [schoolId], references: [id])
+  qualifications InstructorQualification[]
+  shifts         InstructorShift[]
+  shiftExceptions InstructorShiftException[]
+  leaveRequests  InstructorLeaveRequest[]
+  payoutAgreements InstructorPayoutAgreement[]
+
+  @@unique([schoolId, userId])
+  @@unique([schoolId, employeeId])
+  @@index([schoolId, operationalStatus])
+}
+
+model InstructorQualification {
+  id                  String                          @id @default(cuid())
+  schoolId            String
+  instructorId        String
+  name                String
+  certificateNumber   String
+  issuingAuthority    String
+  licenceCategoryCode String?
+  issueDate           DateTime
+  expiryDate          DateTime
+  isMandatory         Boolean                         @default(true)
+  verificationStatus  QualificationVerificationStatus @default(PENDING)
+  fileRef             String?
+  verifiedBy          String?
+  createdAt           DateTime                        @default(now())
+
+  instructor InstructorProfile @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, instructorId, verificationStatus])
+}
+
+model StudentInstructorAssignment {
+  id           String    @id @default(cuid())
+  schoolId     String
+  studentId    String
+  instructorId String
+  startDate    DateTime
+  endDate      DateTime?
+  isActive     Boolean   @default(true)
+  reason       String?
+  createdBy    String
+  createdAt    DateTime  @default(now())
+
+  @@index([schoolId, instructorId, isActive])
+}
+
+model InstructorHandover {
+  id                   String   @id @default(cuid())
+  schoolId             String
+  studentId            String
+  previousInstructorId String
+  newInstructorId      String
+  effectiveAt          DateTime
+  reason               String
+  notes                String?
+  enrollmentId         String?
+  approvedBy           String
+  createdAt            DateTime @default(now())
+
+  @@index([schoolId, studentId])
+}
+
+model InstructorShift {
+  id            String    @id @default(cuid())
+  schoolId      String
+  branchId      String
+  instructorId  String
+  dayOfWeek     Int
+  startTime     String
+  endTime       String
+  breakMinutes  Int       @default(0)
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+
+  instructor InstructorProfile @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, instructorId, dayOfWeek])
+}
+
+model InstructorShiftException {
+  id            String   @id @default(cuid())
+  schoolId      String
+  instructorId  String
+  date          String
+  isUnavailable Boolean  @default(true)
+  startTime     String?
+  endTime       String?
+  reason        String
+
+  instructor InstructorProfile @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, instructorId, date])
+}
+
+model InstructorLeaveRequest {
+  id               String             @id @default(cuid())
+  schoolId         String
+  instructorId     String
+  date             String
+  startTime        String?
+  endTime          String?
+  isUrgentSickCall Boolean            @default(false)
+  reason           String
+  status           LeaveRequestStatus @default(PENDING)
+  approvedBy       String?
+  createdAt        DateTime           @default(now())
+
+  instructor InstructorProfile @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, instructorId, date, status])
+}
+
+model InstructorPayoutAgreement {
+  id           String                           @id @default(cuid())
+  schoolId     String
+  instructorId String
+  createdAt    DateTime                         @default(now())
+
+  instructor InstructorProfile                @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  versions   InstructorPayoutAgreementVersion[]
+
+  @@unique([schoolId, instructorId])
+}
+
+model InstructorPayoutAgreementVersion {
+  id                    String    @id @default(cuid())
+  agreementId           String
+  schoolId              String
+  instructorId          String
+  versionNumber         Int
+  effectiveFrom         DateTime
+  effectiveTo           DateTime?
+  isReferencedByPayroll Boolean   @default(false)
+  createdBy             String
+  approvedBy            String?
+  createdAt             DateTime  @default(now())
+
+  agreement InstructorPayoutAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  rateRules InstructorPayoutRateRule[]
+
+  @@unique([agreementId, versionNumber])
+  @@index([schoolId, instructorId])
+}
+
+model InstructorPayoutRateRule {
+  id                 String         @id @default(cuid())
+  agreementVersionId String
+  schoolId           String
+  rateType           PayoutRateType
+  amount             Decimal        @db.Decimal(12, 2)
+  currency           String
+  overtimeMultiplier Decimal?       @db.Decimal(5, 2)
+  weekendMultiplier  Decimal?       @db.Decimal(5, 2)
+
+  version InstructorPayoutAgreementVersion @relation(fields: [agreementVersionId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, agreementVersionId])
+}
+
+// ============================================================================
+// PHASE 8: FLEET MANAGEMENT, SIMULATORS, INSPECTIONS, BREAKDOWNS & FINES
+// ============================================================================
+
+enum VehicleOperationalStatus {
+  AVAILABLE
+  RESERVED
+  IN_USE
+  MAINTENANCE
+  UNAVAILABLE
+  RETIRED
+}
+
+enum VehicleDocStatus {
+  VALID
+  EXPIRING_SOON
+  EXPIRED
+  PENDING_VERIFICATION
+  REJECTED
+}
+
+enum BreakdownSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum FineStatus {
+  UNPAID
+  DISPUTED
+  PAID
+  WAIVED
+}
+
+enum FineAttributionSource {
+  PHASE_10_EXECUTION
+  PHASE_9_BOOKING
+  MANUAL_ENTRY
+  UNIDENTIFIED
+}
+
+enum FineResponsibilityStatus {
+  PENDING_REVIEW
+  SCHOOL
+  INSTRUCTOR
+  STUDENT
+  UNKNOWN
+}
+
+model Vehicle {
+  id                 String                   @id @default(cuid())
+  schoolId           String
+  branchId           String
+  registrationNumber String
+  make               String
+  model              String
+  year               Int
+  fuelType           String
+  seatingCapacity    Int
+  vehicleCategory    String
+  transmissionType   TransmissionType         @default(MANUAL)
+  hasDualControl     Boolean                  @default(false)
+  currentOdometerKm  Int                      @default(0)
+  operationalStatus  VehicleOperationalStatus @default(AVAILABLE)
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  school          School                  @relation(fields: [schoolId], references: [id])
+  documents       VehicleDocument[]
+  inspections     VehicleInspection[]
+  maintenances    VehicleMaintenance[]
+  breakdowns      VehicleBreakdown[]
+  odometerRecords VehicleOdometerRecord[]
+  fines           VehicleFine[]
+  expenses        VehicleExpenseReference[]
+
+  @@unique([schoolId, registrationNumber])
+  @@index([schoolId, branchId, operationalStatus])
+}
+
+model SimulatorResource {
+  id                String                   @id @default(cuid())
+  schoolId          String
+  branchId          String
+  stationCode       String
+  name              String
+  simulatorType     String
+  operationalStatus VehicleOperationalStatus @default(AVAILABLE)
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id])
+
+  @@unique([schoolId, stationCode])
+  @@index([schoolId, branchId, operationalStatus])
+}
+
+model VehicleDocument {
+  id           String           @id @default(cuid())
+  schoolId     String
+  vehicleId    String
+  documentType String
+  isMandatory  Boolean          @default(true)
+  expiryDate   DateTime
+  fileId       String
+  status       VehicleDocStatus @default(PENDING_VERIFICATION)
+  verifiedBy   String?
+  createdAt    DateTime         @default(now())
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, vehicleId, status])
+}
+
+model VehicleChecklist {
+  id        String   @id @default(cuid())
+  schoolId  String
+  name      String
+  version   Int
+  itemsJson Json
+  createdAt DateTime @default(now())
+
+  @@unique([schoolId, name, version])
+}
+
+model VehicleInspection {
+  id                      String   @id @default(cuid())
+  schoolId                String
+  vehicleId               String
+  inspectionType          String
+  passed                  Boolean
+  failedMandatoryItems    String[]
+  inspectedBy             String
+  inspectedAt             DateTime @default(now())
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, vehicleId, inspectedAt])
+}
+
+model VehicleMaintenance {
+  id            String   @id @default(cuid())
+  schoolId      String
+  vehicleId     String
+  kind          String
+  estimatedCost Decimal? @db.Decimal(12, 2)
+  actualCost    Decimal? @db.Decimal(12, 2)
+  completedAt   DateTime?
+  createdAt     DateTime @default(now())
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, vehicleId])
+}
+
+// ============================================================================
+// PHASE 9: UNIFIED SCHEDULING, ENTITLEMENT LEDGER, WAITLISTS & DISRUPTIONS
+// ============================================================================
+
+enum BookingType {
+  PRACTICAL_LESSON
+  TRIAL_LESSON
+  REFRESHER_LESSON
+  SIMULATOR_SESSION
+  GROUP_THEORY_SESSION
+  DL_TEST_VEHICLE_RESERVATION
+}
+
+enum BookingStatus {
+  DRAFT
+  PENDING_CONFIRMATION
+  CONFIRMED
+  RESCHEDULED
+  CANCELLED
+  DISRUPTED
+  COMPLETED
+  NO_SHOW
+  EXPIRED
+}
+
+enum EntitlementLedgerEntryType {
+  ALLOCATION
+  RESERVATION
+  RELEASE
+  CONSUMPTION
+  MANUAL_ADJUSTMENT
+  REFUND_REVERSAL
+  MIGRATION_ADJUSTMENT
+}
+
+model Booking {
+  id                        String                     @id @default(cuid())
+  schoolId                  String
+  branchId                  String
+  bookingType               BookingType
+  status                    BookingStatus              @default(CONFIRMED)
+  studentId                 String
+  enrollmentId              String?
+  purchaseId                String?
+  trialRequestId            String?
+  officialTestId            String?
+  instructorId              String?
+  vehicleId                 String?
+  simulatorId               String?
+  theoryTopicRef            String?
+  startAtUtc                DateTime
+  endAtUtc                  DateTime
+  pickupSnapshotJson        Json?
+  preferredInstructorGender InstructorGenderPreference @default(ANY)
+  preferredTransmission     TransmissionType           @default(ANY)
+  isMostPractisedVehicle    Boolean                    @default(false)
+  seriesId                  String?
+  provenance                Provenance                 @default(NATIVE)
+  migrationBatchId          String?
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id])
+
+  @@index([schoolId, branchId, startAtUtc, status])
+  @@index([schoolId, studentId, startAtUtc])
+}
+
+model ResourceReservation {
+  id           String   @id @default(cuid())
+  schoolId     String
+  bookingId    String
+  resourceType String
+  resourceId   String
+  startAtUtc   DateTime
+  endAtUtc     DateTime
+  isReleased   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([schoolId, resourceType, resourceId, startAtUtc])
+}
+
+model EntitlementGrant {
+  id               String     @id @default(cuid())
+  schoolId         String
+  studentId        String
+  enrollmentId     String?
+  purchaseId       String?
+  totalCredits     Int
+  reservedCredits  Int        @default(0)
+  consumedCredits  Int        @default(0)
+  validUntilUtc    DateTime
+  provenance       Provenance @default(NATIVE)
+  migrationBatchId String?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  school        School                   @relation(fields: [schoolId], references: [id])
+  ledgerEntries EntitlementLedgerEntry[]
+
+  @@index([schoolId, studentId])
+}
+
+model EntitlementLedgerEntry {
+  id               String                     @id @default(cuid())
+  schoolId         String
+  grantId          String
+  studentId        String
+  bookingId        String?
+  entryType        EntitlementLedgerEntryType
+  deltaCredits     Int
+  reason           String
+  sourceRef        String?
+  provenance       Provenance                 @default(NATIVE)
+  migrationBatchId String?
+  createdBy        String
+  createdAt        DateTime                   @default(now())
+
+  grant EntitlementGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, grantId, createdAt])
+}
+
+model EntitlementReservation {
+  id         String   @id @default(cuid())
+  schoolId   String
+  grantId    String
+  bookingId  String   @unique
+  credits    Int      @default(1)
+  status     String   @default("RESERVED")
+  createdAt  DateTime @default(now())
+
+  @@index([schoolId, grantId])
+}
+
+model RecurringBookingSeries {
+  id          String   @id @default(cuid())
+  schoolId    String
+  branchId    String
+  studentId   String
+  pattern     String
+  createdBy   String
+  createdAt   DateTime @default(now())
+
+  @@index([schoolId, studentId])
+}
+
+model BookingWaitlistEntry {
+  id                String      @id @default(cuid())
+  schoolId          String
+  branchId          String
+  bookingType       BookingType
+  studentId         String
+  slotStartAtUtc    DateTime
+  slotEndAtUtc      DateTime
+  priorityOrder     Int
+  status            String      @default("WAITING")
+  offerExpiresAtUtc DateTime?
+  createdAt         DateTime    @default(now())
+
+  @@index([schoolId, branchId, status, priorityOrder])
+}
+
+model BookingDisruption {
+  id                     String   @id @default(cuid())
+  schoolId               String
+  branchId               String
+  bookingId              String
+  triggerType            String
+  sourceEventId          String
+  status                 String   @default("OPEN")
+  suggestedInstructorIds String[]
+  suggestedVehicleIds    String[]
+  createdAt              DateTime @default(now())
+
+  @@index([schoolId, branchId, status])
+}
+
+// ============================================================================
+// PHASE 10: LIVE SESSION EXECUTION, CHECKLISTS, SOS & COMPLETED WORK RECORDS
+// ============================================================================
+
+enum SessionExecutionStatus {
+  READY
+  IN_PROGRESS
+  PAUSED
+  INTERRUPTED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+  REQUIRES_REVIEW
+}
+
+enum GroupAttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum SosCategory {
+  MEDICAL
+  ACCIDENT
+  BREAKDOWN
+  PERSONAL_SAFETY
+  ROADSIDE_ASSISTANCE
+  OTHER
+}
+
+enum SosStatus {
+  CREATED
+  DISPATCH_PENDING
+  ACKNOWLEDGED
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+  FAILED_TO_DISPATCH
+}
+
+model SessionExecution {
+  id                         String                 @id @default(cuid())
+  schoolId                   String
+  branchId                   String
+  bookingId                  String                 @unique
+  sessionType                BookingType
+  studentId                  String
+  instructorId               String?
+  vehicleId                  String?
+  simulatorId                String?
+  theoryTopicRef             String?
+  status                     SessionExecutionStatus @default(READY)
+  finalOutcome               String?
+  phase3OutcomeMatrixVersion Int?
+  pickupPinVerified          Boolean                @default(false)
+  dropoffPinVerified         Boolean                @default(false)
+  preUseChecklistPassed      Boolean                @default(false)
+  postUseChecklistPassed     Boolean                @default(false)
+  startingOdometerKm         Int?
+  endingOdometerKm           Int?
+  actualStartAtUtc           DateTime?
+  actualEndAtUtc             DateTime?
+  observations               String?
+  provenance                 Provenance             @default(NATIVE)
+  migrationBatchId           String?
+  createdAt                  DateTime               @default(now())
+  updatedAt                  DateTime               @updatedAt
+
+  groupAttendance GroupAttendanceRecord[]
+
+  @@index([schoolId, vehicleId, actualStartAtUtc])
+  @@index([schoolId, instructorId, status])
+}
+
+model GroupAttendanceRecord {
+  id          String                @id @default(cuid())
+  schoolId    String
+  executionId String
+  studentId   String
+  status      GroupAttendanceStatus
+  markedBy    String
+  markedAtUtc DateTime              @default(now())
+
+  execution SessionExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  @@unique([executionId, studentId])
+  @@index([schoolId, executionId])
+}
+
+model SosIncident {
+  id             String      @id @default(cuid())
+  schoolId       String
+  branchId       String
+  executionId    String?
+  bookingId      String?
+  category       SosCategory
+  status         SosStatus   @default(CREATED)
+  reportedBy     String
+  notes          String
+  idempotencyKey String
+  createdAtUtc   DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([schoolId, idempotencyKey])
+  @@index([schoolId, status])
+}
+
+model CompletedWorkRecord {
+  id                         String      @id @default(cuid())
+  executionId                String      @unique
+  bookingId                  String
+  schoolId                   String
+  branchId                   String
+  instructorId               String
+  sessionType                BookingType
+  actualStartAtUtc           DateTime
+  actualEndAtUtc             DateTime
+  actualDurationMinutes      Int
+  finalOutcome               String
+  phase3OutcomeMatrixVersion Int
+  measurableUnits            Int         @default(1)
+  finalizedAtUtc             DateTime    @default(now())
+  correctionHistoryJson      Json
+
+  @@index([schoolId, instructorId, finalizedAtUtc])
+}
+
+// ============================================================================
+// PHASE 11: DRIVING PROGRESS, VERSIONED SKILL CATALOGUE & FEEDBACK
+// ============================================================================
+
+enum SkillProficiencyLevel {
+  NOT_INTRODUCED
+  INTRODUCED
+  DEVELOPING
+  COMPETENT
+  PROFICIENT
+}
+
+enum ReadinessStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  REQUIRES_PRACTICE
+  REVIEW_RECOMMENDED
+  READY_FOR_REVIEW
+}
+
+enum FeedbackVisibility {
+  INTERNAL_STAFF
+  STUDENT
+  GUARDIAN
+}
+
+model DrivingSkillCategory {
+  id        String                   @id @default(cuid())
+  schoolId  String
+  name      String
+  createdAt DateTime                 @default(now())
+  skills    DrivingSkillDefinition[]
+
+  @@unique([schoolId, name])
+}
+
+model DrivingSkillDefinition {
+  id              String                          @id @default(cuid())
+  schoolId        String
+  categoryId      String
+  name            String
+  vehicleCategory String
+  createdAt       DateTime                        @default(now())
+
+  category DrivingSkillCategory            @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  versions DrivingSkillDefinitionVersion[]
+
+  @@unique([schoolId, categoryId, name])
+}
+
+model DrivingSkillDefinitionVersion {
+  id                         String                @id @default(cuid())
+  schoolId                   String
+  skillId                    String
+  versionNumber              Int
+  minimumRequiredProficiency SkillProficiencyLevel @default(COMPETENT)
+  createdAt                  DateTime              @default(now())
+
+  skill DrivingSkillDefinition @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([skillId, versionNumber])
+  @@index([schoolId, skillId])
+}
+
+model DrivingProgress {
+  id                        String          @id @default(cuid())
+  schoolId                  String
+  branchId                  String
+  studentId                 String
+  enrollmentId              String          @unique
+  completedPracticalLessons Int             @default(0)
+  totalPlannedLessons       Int             @default(0)
+  readinessStatus           ReadinessStatus @default(NOT_STARTED)
+  updatedAt                 DateTime        @updatedAt
+  createdAt                 DateTime        @default(now())
+
+  assessments DrivingSkillAssessment[]
+  feedbacks   DrivingProgressFeedback[]
+  history     DrivingProgressHistory[]
+
+  @@index([schoolId, studentId])
+}
+
+model DrivingSkillAssessment {
+  id                 String                @id @default(cuid())
+  schoolId           String
+  progressId         String
+  studentId          String
+  skillId            String
+  skillVersion       Int
+  instructorId       String
+  phase10ExecutionId String
+  proficiencyLevel   SkillProficiencyLevel
+  observationNotes   String?
+  assessedAtUtc      DateTime              @default(now())
+
+  progress DrivingProgress @relation(fields: [progressId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, progressId, assessedAtUtc])
+}
+
+model DrivingProgressFeedback {
+  id           String             @id @default(cuid())
+  schoolId     String
+  progressId   String
+  studentId    String
+  instructorId String
+  visibility   FeedbackVisibility
+  message      String
+  createdAtUtc DateTime           @default(now())
+
+  progress DrivingProgress @relation(fields: [progressId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, progressId, visibility])
+}
+
+model DrivingProgressHistory {
+  id          String   @id @default(cuid())
+  schoolId    String
+  progressId  String
+  eventType   String
+  summary     String
+  createdAt   DateTime @default(now())
+
+  progress DrivingProgress @relation(fields: [progressId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, progressId])
+}
+
+model VehicleBreakdown {
+  id         String            @id @default(cuid())
+  schoolId   String
+  branchId   String
+  vehicleId  String
+  severity   BreakdownSeverity
+  faultNotes String
+  reportedBy String
+  reportedAt DateTime          @default(now())
+  resolvedAt DateTime?
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, vehicleId, reportedAt])
+}
+
+model VehicleOdometerRecord {
+  id              String   @id @default(cuid())
+  schoolId        String
+  vehicleId       String
+  readingKm       Int
+  sourceEvent     String
+  phase10SessionId String?
+  recordedAt      DateTime @default(now())
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, vehicleId, recordedAt])
+}
+
+model VehicleFine {
+  id                       String                   @id @default(cuid())
+  schoolId                 String
+  branchId                 String
+  vehicleId                String
+  challanReferenceNumber   String
+  violationType            String
+  violationTimestamp       DateTime
+  location                 String
+  amount                   Decimal                  @db.Decimal(12, 2)
+  currency                 String
+  dueDate                  DateTime
+  status                   FineStatus               @default(UNPAID)
+  evidenceFileRef          String?
+  phase15ExpenseReference  String?
+  attributionSource        FineAttributionSource    @default(UNIDENTIFIED)
+  attributedInstructorId   String?
+  attributedStudentId      String?
+  phase10ExecutionId       String?
+  responsibilityStatus     FineResponsibilityStatus @default(PENDING_REVIEW)
+  createdAt                DateTime                 @default(now())
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, challanReferenceNumber])
+  @@index([schoolId, vehicleId, violationTimestamp])
+}
+
+model VehicleExpenseReference {
+  id               String   @id @default(cuid())
+  schoolId         String
+  branchId         String
+  vehicleId        String
+  category         String
+  actualAmount     Decimal  @db.Decimal(12, 2)
+  currency         String
+  phase15ExpenseId String?
+  recordedAt       DateTime @default(now())
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, vehicleId])
 }

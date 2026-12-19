@@ -1,0 +1,1 @@
+{"version":3,"file":"instructor-console.d.ts","sourceRoot":"","sources":["../src/instructor-console.ts"],"names":[],"mappings":"AAAA,MAAM,MAAM,YAAY,GACpB,sBAAsB,GACtB,yBAAyB,GACzB,gBAAgB,GAChB,4BAA4B,GAC5B,kBAAkB,GAClB,mBAAmB,GACnB,sBAAsB,CAAC;AAE3B,eAAO,MAAM,eAAe,EAAE,SAAS;IAAE,EAAE,EAAE,YAAY,CAAC;IAAC,KAAK,EAAE,MAAM,CAAA;CAAE,EAQzE,CAAC"}

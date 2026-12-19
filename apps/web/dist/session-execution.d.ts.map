@@ -1,0 +1,1 @@
+{"version":3,"file":"session-execution.d.ts","sourceRoot":"","sources":["../src/session-execution.ts"],"names":[],"mappings":"AAAA,MAAM,MAAM,aAAa,GACrB,6BAA6B,GAC7B,2BAA2B,GAC3B,gCAAgC,GAChC,yBAAyB,GACzB,mCAAmC,GACnC,sBAAsB,GACtB,mCAAmC,CAAC;AAExC,eAAO,MAAM,gBAAgB,EAAE,SAAS;IAAE,EAAE,EAAE,aAAa,CAAC;IAAC,KAAK,EAAE,MAAM,CAAA;CAAE,EAQ3E,CAAC"}

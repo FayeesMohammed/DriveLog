@@ -1,0 +1,1 @@
+{"version":3,"file":"student-portal.d.ts","sourceRoot":"","sources":["../src/student-portal.ts"],"names":[],"mappings":"AAAA,MAAM,MAAM,YAAY,GACpB,mBAAmB,GACnB,iBAAiB,GACjB,uBAAuB,GACvB,4BAA4B,CAAC;AAEjC,eAAO,MAAM,eAAe,EAAE,SAAS;IAAE,EAAE,EAAE,YAAY,CAAC;IAAC,KAAK,EAAE,MAAM,CAAA;CAAE,EAKzE,CAAC"}
