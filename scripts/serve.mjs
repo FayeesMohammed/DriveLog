@@ -1458,8 +1458,39 @@ const server = http.createServer(async (req, res) => {
       }
       const sid = sessionUser.school_id || DEFAULT_SCHOOL_ID;
       if (sid === 'ALL_SCHOOLS') {
+        const arrKeys = [
+          'enquiries', 'learners', 'instructors', 'courses', 'vehicles', 'bookings',
+          'officialTests', 'mockAttempts', 'invoices', 'disbursements', 'payrollBatches',
+          'notifications', 'leaves', 'sosAlerts', 'coursePriceLogs',
+        ];
+        const perSchool = new Map();
+        for (const sch of authStore.schools) {
+          const existing = (await loadPersistedUiState(sch.id)) || {};
+          const next = { ...existing };
+          for (const k of arrKeys) next[k] = [];
+          perSchool.set(sch.id, next);
+        }
+        if (!perSchool.has(DEFAULT_SCHOOL_ID)) {
+          perSchool.set(DEFAULT_SCHOOL_ID, {});
+        }
+        for (const k of arrKeys) {
+          const items = Array.isArray(body.state[k]) ? body.state[k] : [];
+          for (const item of items) {
+            const targetId = (item && typeof item === 'object' && item._schoolId && perSchool.has(item._schoolId))
+              ? item._schoolId
+              : DEFAULT_SCHOOL_ID;
+            const bucket = perSchool.get(targetId);
+            if (!Array.isArray(bucket[k])) bucket[k] = [];
+            bucket[k].push(item);
+          }
+        }
+        for (const [targetId, st] of perSchool.entries()) {
+          if (body.state.upiSettings && targetId === DEFAULT_SCHOOL_ID) st.upiSettings = body.state.upiSettings;
+          if (body.state.gpsTracking && targetId === DEFAULT_SCHOOL_ID) st.gpsTracking = body.state.gpsTracking;
+          await savePersistedUiState(st, targetId);
+        }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ ok: true, skippedAllSchools: true }));
+        res.end(JSON.stringify({ ok: true }));
         return;
       }
       await savePersistedUiState(body.state, sid);
