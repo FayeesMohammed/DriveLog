@@ -1034,13 +1034,18 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const body = await readJsonBody(req);
-      const targetSchool = authStore.getSchoolById(body.school_id);
-      if (!targetSchool) {
-        res.writeHead(404, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'Driving school not found' }));
-        return;
+      let nextUser;
+      if (body.school_id === 'ALL_SCHOOLS') {
+        nextUser = { ...sessionUser, school_id: 'ALL_SCHOOLS', school_name: 'All Driving Schools' };
+      } else {
+        const targetSchool = authStore.getSchoolById(body.school_id);
+        if (!targetSchool) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Driving school not found' }));
+          return;
+        }
+        nextUser = { ...sessionUser, school_id: targetSchool.id, school_name: targetSchool.school_name };
       }
-      const nextUser = { ...sessionUser, school_id: targetSchool.id, school_name: targetSchool.school_name };
       const cookie = signSessionCookie(nextUser);
       res.writeHead(200, {
         'Content-Type': 'application/json',
@@ -1057,11 +1062,12 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const sid = sessionUser.school_id || DEFAULT_SCHOOL_ID;
+      const visibleUsers = sessionUser.is_super_admin && sid === 'ALL_SCHOOLS'
+        ? authStore.users
+        : authStore.users.filter((u) => (u.school_id || DEFAULT_SCHOOL_ID) === sid);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
-        users: authStore.users
-          .filter((u) => (u.school_id || DEFAULT_SCHOOL_ID) === sid)
-          .map((u) => authStore.sanitize(u)),
+        users: visibleUsers.map((u) => authStore.sanitize(u)),
       }));
       return;
     }
@@ -1403,6 +1409,31 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const sid = sessionUser.school_id || DEFAULT_SCHOOL_ID;
+      if (sessionUser.is_super_admin && sid === 'ALL_SCHOOLS') {
+        const arrKeys = [
+          'enquiries', 'learners', 'instructors', 'courses', 'vehicles', 'bookings',
+          'officialTests', 'mockAttempts', 'invoices', 'disbursements', 'payrollBatches',
+          'notifications', 'leaves', 'sosAlerts', 'coursePriceLogs',
+        ];
+        const merged = {};
+        for (const k of arrKeys) merged[k] = [];
+        for (const sch of authStore.schools) {
+          const st = await loadPersistedUiState(sch.id);
+          if (!st) continue;
+          for (const k of arrKeys) {
+            if (Array.isArray(st[k])) {
+              for (const item of st[k]) {
+                merged[k].push(item && typeof item === 'object' ? { ...item, _schoolId: sch.id, _schoolName: sch.school_name } : item);
+              }
+            }
+          }
+          if (!merged.upiSettings && st.upiSettings) merged.upiSettings = st.upiSettings;
+          if (!merged.gpsTracking && st.gpsTracking) merged.gpsTracking = st.gpsTracking;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ state: merged }));
+        return;
+      }
       const st = await loadPersistedUiState(sid);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ state: st }));
@@ -1422,6 +1453,11 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const sid = sessionUser.school_id || DEFAULT_SCHOOL_ID;
+      if (sid === 'ALL_SCHOOLS') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, skippedAllSchools: true }));
+        return;
+      }
       await savePersistedUiState(body.state, sid);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true }));

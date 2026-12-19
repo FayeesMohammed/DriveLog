@@ -489,11 +489,13 @@ export class PersistentAuthStore {
           error: `This account belongs to the ${superUser.role.toUpperCase()} portal, not ${String(expectedPortal).toUpperCase()}.`,
         };
       }
-      const chosenSchool = targetSchool || this.getSchoolById(DEFAULT_SCHOOL_ID);
       const sanitized = this.sanitize(superUser);
-      if (chosenSchool) {
-        sanitized.school_id = chosenSchool.id;
-        sanitized.school_name = chosenSchool.school_name;
+      if (targetSchool) {
+        sanitized.school_id = targetSchool.id;
+        sanitized.school_name = targetSchool.school_name;
+      } else {
+        sanitized.school_id = 'ALL_SCHOOLS';
+        sanitized.school_name = 'All Driving Schools';
       }
       return { ok: true, user: sanitized };
     }
@@ -647,10 +649,15 @@ export function verifySessionCookie(req, authStore) {
     if (!user) return null;
     const sanitized = authStore.sanitize(user);
     if (sanitized.is_super_admin && data.school_id) {
-      const targetSchool = authStore.getSchoolById(data.school_id);
-      if (targetSchool) {
-        sanitized.school_id = targetSchool.id;
-        sanitized.school_name = targetSchool.school_name;
+      if (data.school_id === 'ALL_SCHOOLS') {
+        sanitized.school_id = 'ALL_SCHOOLS';
+        sanitized.school_name = 'All Driving Schools';
+      } else {
+        const targetSchool = authStore.getSchoolById(data.school_id);
+        if (targetSchool) {
+          sanitized.school_id = targetSchool.id;
+          sanitized.school_name = targetSchool.school_name;
+        }
       }
     }
     return sanitized;

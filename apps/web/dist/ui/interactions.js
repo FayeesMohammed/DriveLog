@@ -1816,9 +1816,13 @@ export const INTERACTIONS_SCRIPT = `
         sw.style.display = 'block';
         fetch('/api/schools').then((r) => r.ok ? r.json() : null).then((data) => {
           if (!data || !Array.isArray(data.schools)) return;
-          sw.innerHTML = data.schools.map((s) =>
-            '<option style="color:#0F172A;" value="' + esc(s.id) + '"' + (s.id === u.school_id ? ' selected' : '') + '>' + esc(s.school_name) + '</option>'
-          ).join('');
+          window.__allSchools = data.schools;
+          sw.innerHTML =
+            '<option style="color:#0F172A;" value="ALL_SCHOOLS"' + (u.school_id === 'ALL_SCHOOLS' ? ' selected' : '') + '>All Driving Schools (Combined)</option>' +
+            data.schools.map((s) =>
+              '<option style="color:#0F172A;" value="' + esc(s.id) + '"' + (s.id === u.school_id ? ' selected' : '') + '>' + esc(s.school_name) + '</option>'
+            ).join('');
+          if (appState.page === 'dashboard') renderPage();
         }).catch(() => {});
       } else {
         sw.style.display = 'none';

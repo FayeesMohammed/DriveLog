@@ -61,6 +61,26 @@ export const ADMIN_VIEWS_SCRIPT = `
       : 'This Month (01 Dec – 31 Dec 2026)';
 
     const activeSos = (appState.sosAlerts || []).filter((s) => !s.resolved);
+    const isSuper = Boolean(window.__authUser && window.__authUser.is_super_admin);
+    const allSchools = Array.isArray(window.__allSchools) ? window.__allSchools : [];
+    const activeSid = window.__authUser ? window.__authUser.school_id : '';
+    const superSchoolsCard = isSuper ? '<div class="card">' +
+      '<div class="card-head"><h2>All Driving Schools (' + allSchools.length + ')</h2>' +
+        '<div class="toolbar">' +
+          '<button class="btn btn-sm ' + (activeSid === 'ALL_SCHOOLS' ? 'primary' : '') + '" onclick="switchSuperAdminSchool(\\'ALL_SCHOOLS\\')">View All Combined</button>' +
+        '</div>' +
+      '</div>' +
+      (allSchools.length ? '<div class="table-wrap"><table><thead><tr><th>Driving School</th><th>City / State</th><th>RTO Reg No.</th><th>Owner / Contact</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+        allSchools.map((s) => '<tr' + (s.id === activeSid ? ' style="background:var(--surface-subtle);"' : '') + '>' +
+          '<td><strong>' + esc(s.school_name) + '</strong><div class="sub">' + esc(s.address || '') + '</div></td>' +
+          '<td>' + esc([s.city_area, s.district, s.state].filter(Boolean).join(', ')) + '</td>' +
+          '<td class="tabular">' + esc(s.rto_registration_no || '—') + '</td>' +
+          '<td>' + esc(s.owner_name || '—') + '<div class="sub tabular">' + esc(s.phone || '') + '</div></td>' +
+          '<td><span class="pill success">' + esc(s.status || 'ACTIVE') + '</span></td>' +
+          '<td><button class="btn btn-sm ' + (s.id === activeSid ? 'primary' : '') + '" onclick="switchSuperAdminSchool(\\'' + esc(s.id) + '\\')">' + (s.id === activeSid ? 'Active' : 'Open School') + '</button></td>' +
+        '</tr>').join('') +
+      '</tbody></table></div>' : '<div class="sub">Loading driving schools...</div>') +
+    '</div>' : '';
     const sosBanner = activeSos.length ? activeSos.map((s) =>
       '<div class="alert-box danger" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-width:2px;">' +
         '<div><strong>🚨 URGENT SOS ALERT:</strong> ' + esc(s.triggeredBy) + ' (' + fmtEnum(s.role) + ') — ' + fmtEnum(s.type) +
@@ -72,7 +92,7 @@ export const ADMIN_VIEWS_SCRIPT = `
       '</div>'
     ).join('') : '';
 
-    return sosBanner + '' +
+    return sosBanner + superSchoolsCard + '' +
       '<div class="page-header">' +
         '<div>' +
           '<h1>Executive Overview</h1>' +
