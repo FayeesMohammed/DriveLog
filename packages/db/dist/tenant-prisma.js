@@ -124,7 +124,7 @@ export const SCHOOL_OWNED_MODELS = new Set([
     'ScheduledReminderJob',
     'SharedAnalyticsSnapshot',
     'ReportExportAudit',
-    'MigrationBatch',
+    'MigrationOrchestrationBatch',
     'MigrationStagingRow',
 ]);
 export class TenantIsolationError extends Error {

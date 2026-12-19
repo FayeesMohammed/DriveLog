@@ -1,45 +1,81 @@
-/* Mobile-first (~380px viewport) baseline layout conventions for DriveLog */
+/* DriveFlow Unified SaaS Design System Tokens & Responsive Primitives */
 :root {
-  --dl-viewport-min: 380px;
-  --dl-space-xs: 0.25rem;
-  --dl-space-sm: 0.5rem;
-  --dl-space-md: 1rem;
-  --dl-space-lg: 1.5rem;
-  --dl-radius: 0.5rem;
+  --df-bg: #f8fafc;
+  --df-surface: #ffffff;
+  --df-surface-subtle: #f1f5f9;
+  --df-nav-bg: #0f172a;
+  --df-nav-surface: #1e293b;
+  --df-nav-text: #e2e8f0;
+  --df-nav-muted: #94a3b8;
+  --df-primary: #0284c7;
+  --df-primary-hover: #0369a1;
+  --df-primary-soft: #e0f2fe;
+  --df-text: #0f172a;
+  --df-text-secondary: #475569;
+  --df-text-muted: #64748b;
+  --df-border: #e2e8f0;
+  --df-success: #15803d;
+  --df-success-bg: #dcfce7;
+  --df-warning: #b45309;
+  --df-warning-bg: #fef3c7;
+  --df-danger: #b91c1c;
+  --df-danger-bg: #fee2e2;
+  --df-info: #0369a1;
+  --df-info-bg: #e0f2fe;
+  --df-radius-sm: 6px;
+  --df-radius-md: 10px;
+  --df-radius-pill: 9999px;
+  --df-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --df-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --df-space-1: 4px;
+  --df-space-2: 8px;
+  --df-space-3: 12px;
+  --df-space-4: 16px;
+  --df-space-6: 24px;
+  --df-space-8: 32px;
+  --df-font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 
 .dl-shell {
   min-width: 320px;
   max-width: 100%;
-  padding: var(--dl-space-md);
+  padding: var(--df-space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--dl-space-md);
+  gap: var(--df-space-4);
 }
 
 .dl-card {
-  border-radius: var(--dl-radius);
-  padding: var(--dl-space-md);
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
+  border-radius: var(--df-radius-md);
+  padding: var(--df-space-4);
+  border: 1px solid var(--df-border);
+  background: var(--df-surface);
+  box-shadow: var(--df-shadow-sm);
 }
 
 .dl-status-pill {
   display: inline-flex;
   align-items: center;
-  padding: 0.125rem 0.5rem;
-  border-radius: 9999px;
+  padding: 2px 10px;
+  border-radius: var(--df-radius-pill);
   font-size: 0.75rem;
   font-weight: 600;
 }
 
-.dl-status-pending { background: #fef3c7; color: #92400e; }
-.dl-status-confirmed { background: #dcfce7; color: #166534; }
-.dl-status-failed { background: #fee2e2; color: #991b1b; }
+.dl-status-pending { background: var(--df-warning-bg); color: var(--df-warning); }
+.dl-status-confirmed { background: var(--df-success-bg); color: var(--df-success); }
+.dl-status-failed { background: var(--df-danger-bg); color: var(--df-danger); }
 
 @media (min-width: 768px) {
   .dl-shell {
-    max-width: 960px;
+    max-width: 1280px;
     margin: 0 auto;
   }
 }
