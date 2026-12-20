@@ -247,6 +247,7 @@ export const ADMIN_VIEWS_SCRIPT = `
         '<div><h1>Learners</h1><p>Enrolled learners, course completion, skill assessments, and document verification.</p></div>' +
         '<div class="toolbar">' +
           '<input class="search-input" placeholder="Search learners..." value="' + esc(appState.searchQuery) + '" oninput="appState.searchQuery=this.value;renderPage()" />' +
+          ((appState.role === 'ADMIN' || appState.role === 'OFFICE') && appState.learners.length > 0 ? '<button class="btn danger" onclick="confirmDeleteAllLearners()">🗑 Delete All</button>' : '') +
           '<button class="btn primary" onclick="openAddLearnerModal()">+ Add Learner</button>' +
         '</div>' +
       '</div>' +
@@ -271,7 +272,9 @@ export const ADMIN_VIEWS_SCRIPT = `
           '</td>' +
           '<td><span class="pill ' + stageTone + '">' + fmtEnum(l.licenceStage) + '</span></td>' +
           '<td>' + (pend ? '<span class="pill warning">Pending Docs</span>' : '<span class="pill success">Verified</span>') + '</td>' +
-          '<td><button class="btn btn-sm" onclick="event.stopPropagation();openDrawer(\\'LEARNER\\', \\'' + l.id + '\\')">Verify / View</button></td>' +
+          '<td><div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-sm" onclick="event.stopPropagation();openDrawer(\\'LEARNER\\', \\'' + l.id + '\\')">Verify / View</button>' +
+            ((appState.role === 'ADMIN' || appState.role === 'OFFICE') ? '<button class="btn btn-sm danger" onclick="event.stopPropagation();confirmDeleteLearner(\\'' + l.id + '\\', \\'' + esc(l.fullName) + '\\')">🗑 Delete</button>' : '') +
+          '</div></td>' +
         '</tr>';
       }).join('') : '<tr><td colspan="6" class="empty-state">No learners match this filter.</td></tr>') +
       '</tbody></table></div></div>';
@@ -297,7 +300,9 @@ export const ADMIN_VIEWS_SCRIPT = `
             (i.payoutUpdatedAt ? '<div class="sub">Updated ' + fmtDateIST(i.payoutUpdatedAt) + ' by ' + esc(i.payoutUpdatedBy || '') + '</div>' : '') +
           '</td>' +
           '<td><span class="pill ' + (i.status === 'ON_LEAVE' ? 'warning' : 'success') + '">' + fmtEnum(i.status) + '</span></td>' +
-          '<td><button class="btn btn-sm" onclick="event.stopPropagation();openEditInstructorPayoutModal(\\'' + i.id + '\\')">Edit Salary / Payout</button></td>' +
+          '<td><div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-sm" onclick="event.stopPropagation();openEditInstructorPayoutModal(\\'' + i.id + '\\')">Edit Salary / Payout</button>' +
+            ((appState.role === 'ADMIN' || appState.role === 'OFFICE') ? '<button class="btn btn-sm danger" onclick="event.stopPropagation();confirmDeleteInstructor(\\'' + i.id + '\\', \\'' + esc(i.fullName) + '\\')">🗑 Delete</button>' : '') +
+          '</div></td>' +
         '</tr>'
       ).join('') : '<tr><td colspan="7" class="empty-state">No instructors added yet — click "+ Add Instructor" to onboard your first instructor.</td></tr>') +
       '</tbody></table></div></div>';

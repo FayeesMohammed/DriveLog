@@ -1162,6 +1162,39 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'POST' && url.pathname === '/api/auth/delete-account') {
+      if (!sessionUser || !['admin', 'office'].includes(sessionUser.role)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Admin or Office access required' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const result = await authStore.deleteAccount({
+        linked_entity_id: body.linked_entity_id,
+        username: body.username,
+        school_id: sessionUser.is_super_admin && body.school_id ? body.school_id : (sessionUser.school_id || DEFAULT_SCHOOL_ID),
+        is_super_admin: Boolean(sessionUser.is_super_admin),
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(result));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/auth/delete-all-learners') {
+      if (!sessionUser || !['admin', 'office'].includes(sessionUser.role)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden: Admin or Office access required' }));
+        return;
+      }
+      const result = await authStore.deleteAllLearners({
+        school_id: sessionUser.school_id || DEFAULT_SCHOOL_ID,
+        is_super_admin: Boolean(sessionUser.is_super_admin),
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(result));
+      return;
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/auth/change-credentials') {
       if (!sessionUser) {
         res.writeHead(401, { 'Content-Type': 'application/json' });

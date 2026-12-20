@@ -512,7 +512,7 @@ export const INTERACTIONS_SCRIPT = `
         '<div class="card"><h3>Invoices</h3>' +
           invs.map((i) => '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);"><strong class="tabular">' + esc(i.invoiceNumber) + '</strong><span>' + fmtINR(i.grandTotal) + ' • <span class="pill ' + (i.status === 'PAID' ? 'success' : 'warning') + '">' + fmtEnum(i.status) + '</span></span></div>').join('') +
         '</div>' +
-        ((appState.role === 'ADMIN' || appState.role === 'OFFICE') ? '<div class="card"><h3>Account Credentials</h3><button class="btn btn-sm" onclick="openResetPasswordModal(\\'' + l.id + '\\', \\'' + esc(l.fullName) + '\\', \\'learner\\')">🔑 Reset Learner Password</button></div>' : '');
+        ((appState.role === 'ADMIN' || appState.role === 'OFFICE') ? '<div class="card"><h3>Account Credentials</h3><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-sm" onclick="openResetPasswordModal(\\'' + l.id + '\\', \\'' + esc(l.fullName) + '\\', \\'learner\\')">🔑 Reset Learner Password</button><button class="btn btn-sm danger" onclick="confirmDeleteLearner(\\'' + l.id + '\\', \\'' + esc(l.fullName) + '\\')">🗑 Delete Learner</button></div></div>' : '');
     }
 
     if (type === 'INSTRUCTOR') {
@@ -531,7 +531,7 @@ export const INTERACTIONS_SCRIPT = `
         '<div class="card"><h3>Assigned Learners (' + learners.length + ')</h3>' +
           learners.map((l) => '<div style="padding:8px 0;border-bottom:1px solid var(--border);"><strong>' + esc(l.fullName) + '</strong><div class="sub">' + l.lessonsCompleted + '/' + l.lessonsTotal + ' lessons • ' + fmtEnum(l.licenceStage) + '</div></div>').join('') +
         '</div>' +
-        ((appState.role === 'ADMIN' || appState.role === 'OFFICE') ? '<div class="card"><h3>Account Credentials</h3><button class="btn btn-sm" onclick="openResetPasswordModal(\\'' + i.id + '\\', \\'' + esc(i.fullName) + '\\', \\'instructor\\')">🔑 Reset Instructor Password</button></div>' : '');
+        ((appState.role === 'ADMIN' || appState.role === 'OFFICE') ? '<div class="card"><h3>Account Credentials</h3><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-sm" onclick="openResetPasswordModal(\\'' + i.id + '\\', \\'' + esc(i.fullName) + '\\', \\'instructor\\')">🔑 Reset Instructor Password</button><button class="btn btn-sm danger" onclick="confirmDeleteInstructor(\\'' + i.id + '\\', \\'' + esc(i.fullName) + '\\')">🗑 Delete Instructor</button></div></div>' : '');
     }
 
     if (type === 'VEHICLE') {
@@ -2540,6 +2540,101 @@ export const INTERACTIONS_SCRIPT = `
     } catch {
       if (errEl) errEl.textContent = 'Network error resetting password';
     }
+  }
+
+  function confirmDeleteLearner(learnerId, fullName) {
+    showDynamicModal('Delete Learner — ' + fullName, '' +
+      '<p class="sub">Are you sure you want to permanently delete <strong>' + esc(fullName) + '</strong>, their login account, bookings, invoices, and test records?</p>' +
+      '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">' +
+        '<button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button>' +
+        '<button type="button" class="btn danger" onclick="deleteLearner(\\'' + learnerId + '\\', \\'' + esc(fullName) + '\\')">🗑 Delete Learner</button>' +
+      '</div>'
+    );
+  }
+  async function deleteLearner(learnerId, fullName) {
+    const entity = (appState.learners || []).find((x) => x.id === learnerId);
+    const schoolId = (entity && entity._schoolId) || (window.__authUser && window.__authUser.school_id) || undefined;
+    try {
+      await fetch('/api/auth/delete-account', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ linked_entity_id: learnerId, school_id: schoolId }),
+      });
+    } catch {}
+    appState.learners = (appState.learners || []).filter((l) => l.id !== learnerId);
+    appState.bookings = (appState.bookings || []).filter((b) => b.learnerId !== learnerId);
+    appState.invoices = (appState.invoices || []).filter((inv) => inv.learnerId !== learnerId);
+    appState.officialTests = (appState.officialTests || []).filter((t) => t.learnerId !== learnerId);
+    appState.mockAttempts = (appState.mockAttempts || []).filter((m) => m.learnerId !== learnerId);
+    if (appState.activeLearnerId === learnerId) appState.activeLearnerId = '';
+    closeDynamicModal();
+    closeDrawer();
+    saveState();
+    renderAll();
+    toast('Deleted learner ' + fullName, 'success');
+  }
+
+  function confirmDeleteAllLearners() {
+    const count = (appState.learners || []).length;
+    showDynamicModal('Delete All Learners (' + count + ')', '' +
+      '<p class="sub">Are you sure you want to permanently delete all <strong>' + count + '</strong> learner(s) and their login accounts in the current workspace?</p>' +
+      '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">' +
+        '<button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button>' +
+        '<button type="button" class="btn danger" onclick="deleteAllLearners()">🗑 Delete All Learners</button>' +
+      '</div>'
+    );
+  }
+  async function deleteAllLearners() {
+    const learnerIds = new Set((appState.learners || []).map((l) => l.id));
+    try {
+      await fetch('/api/auth/delete-all-learners', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+    } catch {}
+    appState.learners = [];
+    appState.bookings = (appState.bookings || []).filter((b) => !learnerIds.has(b.learnerId));
+    appState.invoices = (appState.invoices || []).filter((inv) => !learnerIds.has(inv.learnerId));
+    appState.officialTests = (appState.officialTests || []).filter((t) => !learnerIds.has(t.learnerId));
+    appState.mockAttempts = (appState.mockAttempts || []).filter((m) => !learnerIds.has(m.learnerId));
+    appState.activeLearnerId = '';
+    closeDynamicModal();
+    closeDrawer();
+    saveState();
+    renderAll();
+    toast('Deleted all learners', 'success');
+  }
+
+  function confirmDeleteInstructor(instructorId, fullName) {
+    showDynamicModal('Delete Instructor — ' + fullName, '' +
+      '<p class="sub">Are you sure you want to permanently delete instructor <strong>' + esc(fullName) + '</strong> and their login account? Assigned learners and bookings will be unassigned.</p>' +
+      '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">' +
+        '<button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button>' +
+        '<button type="button" class="btn danger" onclick="deleteInstructor(\\'' + instructorId + '\\', \\'' + esc(fullName) + '\\')">🗑 Delete Instructor</button>' +
+      '</div>'
+    );
+  }
+  async function deleteInstructor(instructorId, fullName) {
+    const entity = (appState.instructors || []).find((x) => x.id === instructorId);
+    const schoolId = (entity && entity._schoolId) || (window.__authUser && window.__authUser.school_id) || undefined;
+    try {
+      await fetch('/api/auth/delete-account', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ linked_entity_id: instructorId, school_id: schoolId }),
+      });
+    } catch {}
+    appState.instructors = (appState.instructors || []).filter((i) => i.id !== instructorId);
+    (appState.learners || []).forEach((l) => { if (l.instructorId === instructorId) l.instructorId = ''; });
+    (appState.bookings || []).forEach((b) => { if (b.instructorId === instructorId) b.instructorId = ''; });
+    (appState.vehicles || []).forEach((v) => { if (v.assignedInstructorId === instructorId) v.assignedInstructorId = ''; });
+    if (appState.activeInstructorId === instructorId) appState.activeInstructorId = '';
+    closeDynamicModal();
+    closeDrawer();
+    saveState();
+    renderAll();
+    toast('Deleted instructor ' + fullName, 'success');
   }
 
   async function submitSelfCredentialChange(ev) {

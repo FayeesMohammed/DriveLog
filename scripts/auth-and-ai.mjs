@@ -737,6 +737,62 @@ export class PersistentAuthStore {
     return this.sanitize(user);
   }
 
+  async deleteUsersFromSupabase(userIds) {
+    const cfg = getSupabaseConfig();
+    if (!cfg || !Array.isArray(userIds) || userIds.length === 0) return;
+    for (const id of userIds) {
+      try {
+        await fetch(`${cfg.url}/rest/v1/users?id=eq.${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: {
+            apikey: cfg.key,
+            Authorization: `Bearer ${cfg.key}`,
+          },
+        });
+      } catch {}
+    }
+  }
+
+  async deleteAccount({ linked_entity_id, username, school_id, is_super_admin }) {
+    const removed = [];
+    this.users = this.users.filter((u) => {
+      const matchIdentity =
+        (linked_entity_id && u.linked_entity_id === linked_entity_id) ||
+        (username && u.username.toLowerCase() === String(username).toLowerCase());
+      if (!matchIdentity) return true;
+      if (!is_super_admin && school_id && school_id !== 'ALL_SCHOOLS') {
+        if ((u.school_id || DEFAULT_SCHOOL_ID) !== school_id) return true;
+      }
+      if (u.role === 'admin' && Boolean(u.is_super_admin)) return true;
+      removed.push(u.id);
+      return false;
+    });
+    if (removed.length > 0) {
+      this.save();
+      await this.deleteUsersFromSupabase(removed);
+      await this.syncAuthBackupToSupabase();
+    }
+    return { deletedCount: removed.length };
+  }
+
+  async deleteAllLearners({ school_id, is_super_admin }) {
+    const removed = [];
+    this.users = this.users.filter((u) => {
+      if (u.role !== 'learner') return true;
+      if (!is_super_admin || (school_id && school_id !== 'ALL_SCHOOLS')) {
+        if ((u.school_id || DEFAULT_SCHOOL_ID) !== (school_id || DEFAULT_SCHOOL_ID)) return true;
+      }
+      removed.push(u.id);
+      return false;
+    });
+    if (removed.length > 0) {
+      this.save();
+      await this.deleteUsersFromSupabase(removed);
+      await this.syncAuthBackupToSupabase();
+    }
+    return { deletedCount: removed.length };
+  }
+
   changeOwnCredentials({ userId, currentPassword, newUsername, newPassword }) {
     const user = this.users.find((u) => u.id === userId);
     if (!user) throw new Error('User session not found');
