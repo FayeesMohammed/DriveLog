@@ -442,7 +442,8 @@ export const DRIVEFLOW_STYLES = `
     cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
     transition: all var(--transition);
   }
-  .tab-btn:hover { color: var(--text); }
+  .tab-btn:hover:not(:disabled) { color: var(--text); }
+  .tab-btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .tab-btn.active { background: var(--surface); color: var(--text); font-weight: 600; border-color: var(--border); }
   .chip-count {
     background: var(--surface-muted); border-radius: 999px; padding: 0 6px; font-size: 0.7rem; font-weight: 600; color: var(--text-secondary);

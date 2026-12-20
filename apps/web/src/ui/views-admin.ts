@@ -153,7 +153,7 @@ export const ADMIN_VIEWS_SCRIPT = `
         '</div>' +
 
         '<div class="card">' +
-          '<div class="card-head"><h2>Pending Verifications Queue</h2><button class="btn btn-sm" onclick="appState.financeTab=\\'VERIFICATIONS\\';navigate(\\'finance\\')">Open Finance →</button></div>' +
+          '<div class="card-head"><h2>Pending Verifications Queue</h2><button class="btn btn-sm" ' + (totalPendingVerifications === 0 ? 'disabled title="No unverified items"' : 'onclick="appState.financeTab=\\'VERIFICATIONS\\';navigate(\\'finance\\')"') + '>Open Finance →</button></div>' +
           (pendingVerifyInvs.length || pendingVerifyDocs.length ? '<div style="display:flex;flex-direction:column;gap:8px;">' +
             pendingVerifyInvs.slice(0, 3).map((inv) => {
               const l = getLearner(inv.learnerId);
@@ -608,7 +608,10 @@ export const ADMIN_VIEWS_SCRIPT = `
         '<div><h1>GST Invoices, Payments & UPI QR</h1><p>Manage GST invoices, review learner UPI payment proofs, configure QR scanner, and track disbursements.</p></div>' +
       '</div>' +
       '<div class="tabs-bar">' +
-        tabs.map((t) => '<button class="tab-btn ' + (appState.financeTab === t.id ? 'active' : '') + '" onclick="appState.financeTab=\\'' + t.id + '\\';renderPage()">' + t.label + (t.count !== null ? ' <span class="chip-count">' + t.count + '</span>' : '') + '</button>').join('') +
+        tabs.map((t) => {
+          const isDisabled = t.id === 'VERIFICATIONS' && t.count === 0;
+          return '<button class="tab-btn ' + (appState.financeTab === t.id ? 'active' : '') + '" ' + (isDisabled ? 'disabled title="No unverified payments"' : 'onclick="appState.financeTab=\\'' + t.id + '\\';renderPage()"') + '>' + t.label + (t.count !== null ? ' <span class="chip-count">' + t.count + '</span>' : '') + '</button>';
+        }).join('') +
       '</div>' +
       bodyHtml;
   }

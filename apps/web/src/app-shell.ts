@@ -282,7 +282,7 @@ export function renderDriveFlowHtml(): string {
           <div class="notif-popover" id="notif-popover" role="region" aria-label="Unread notifications">
             <div class="notif-pop-head">
               <span>Notifications</span>
-              <button class="btn btn-sm ghost" onclick="markAllNotifsRead()">Mark all read</button>
+              <button class="btn btn-sm ghost" id="notif-pop-mark-all" onclick="markAllNotifsRead()">Mark all read</button>
             </div>
             <div class="notif-pop-list" id="notif-pop-list"></div>
             <div class="notif-pop-foot">

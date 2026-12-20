@@ -279,6 +279,12 @@ export const INTERACTIONS_SCRIPT = `
 
   // ==================== NOTIFICATION POPOVER & SYNC ====================
   function renderNotifPopoverList() {
+    const markBtn = document.getElementById('notif-pop-mark-all');
+    const unreadCnt = getUnreadCountForRole(appState.role);
+    if (markBtn) {
+      markBtn.disabled = unreadCnt === 0;
+      markBtn.title = unreadCnt === 0 ? 'No unread messages' : 'Mark all unread messages as read';
+    }
     const listEl = document.getElementById('notif-pop-list');
     if (!listEl) return;
     const items = appState.notifications.filter((n) => n.role === appState.role).slice(0, 5);
@@ -312,6 +318,7 @@ export const INTERACTIONS_SCRIPT = `
   }
 
   function markAllNotifsRead() {
+    if (getUnreadCountForRole(appState.role) === 0) return;
     appState.notifications.forEach((n) => {
       if (n.role === appState.role) n.readStatus = 'READ';
     });
@@ -495,7 +502,7 @@ export const INTERACTIONS_SCRIPT = `
               (d.rejectionReason ? '<div class="sub text-danger">Reason: ' + esc(d.rejectionReason) + '</div>' : '') +
               '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
                 (d.dataUrl ? '<button class="btn btn-sm" onclick="previewLearnerDoc(\\'' + l.id + '\\',' + idx + ')">👁 Preview</button>' : '<span class="sub">Awaiting upload</span>') +
-                (canVerify ? '<button class="btn btn-sm success" onclick="verifyLearnerDoc(\\'' + l.id + '\\',' + idx + ')">✓ Verify / Approve</button><button class="btn btn-sm danger" onclick="rejectLearnerDoc(\\'' + l.id + '\\',' + idx + ')">✕ Reject</button>' : '') +
+                (canVerify ? '<button class="btn btn-sm success" ' + (d.status === 'VERIFIED' ? 'disabled title="Already verified"' : 'onclick="verifyLearnerDoc(\\'' + l.id + '\\',' + idx + ')"') + '>✓ Verify / Approve</button><button class="btn btn-sm danger" onclick="rejectLearnerDoc(\\'' + l.id + '\\',' + idx + ')">✕ Reject</button>' : '') +
               '</div>' +
             '</div>';
           }).join('') +

@@ -743,7 +743,10 @@ export const PORTAL_VIEWS_SCRIPT = `
 
   // ==================== SHARED NOTIFICATIONS ====================
   function renderNotificationsPage() {
-    let rows = appState.notifications.filter((n) => n.role === appState.role);
+    const roleRows = appState.notifications.filter((n) => n.role === appState.role);
+    const unreadCount = roleRows.filter((n) => n.readStatus === 'UNREAD').length;
+    const urgentCount = roleRows.filter((n) => n.priority === 'URGENT').length;
+    let rows = roleRows;
     if (appState.notifFilter === 'UNREAD') rows = rows.filter((n) => n.readStatus === 'UNREAD');
     if (appState.notifFilter === 'URGENT') rows = rows.filter((n) => n.priority === 'URGENT');
 
@@ -754,8 +757,11 @@ export const PORTAL_VIEWS_SCRIPT = `
       '<div class="page-header">' +
         '<div><h1>Notification Inbox</h1><p>Real-time operational alerts, test updates, and payment confirmations.</p></div>' +
         '<div class="toolbar">' +
-          ['ALL', 'UNREAD', 'URGENT'].map((f) => '<button class="btn ' + (appState.notifFilter === f ? 'active' : '') + '" onclick="appState.notifFilter=\\'' + f + '\\';renderPage()">' + fmtEnum(f) + '</button>').join('') +
-          '<button class="btn primary" onclick="markAllNotifsRead()">✓ Mark All Read</button>' +
+          ['ALL', 'UNREAD', 'URGENT'].map((f) => {
+            const isDisabled = (f === 'UNREAD' && unreadCount === 0) || (f === 'URGENT' && urgentCount === 0);
+            return '<button class="btn ' + (appState.notifFilter === f ? 'active' : '') + '" ' + (isDisabled ? 'disabled title="No ' + f.toLowerCase() + ' messages"' : 'onclick="appState.notifFilter=\\'' + f + '\\';renderPage()"') + '>' + fmtEnum(f) + '</button>';
+          }).join('') +
+          '<button class="btn primary" ' + (unreadCount === 0 ? 'disabled title="No unread messages"' : 'onclick="markAllNotifsRead()"') + '>✓ Mark All Read</button>' +
         '</div>' +
       '</div>' +
       '<div class="card"><div class="table-wrap"><table><thead><tr><th>Priority</th><th>Title</th><th>Message</th><th>Time (IST)</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
