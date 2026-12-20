@@ -618,7 +618,9 @@ export const DRIVEFLOW_STYLES = `
     position: fixed; inset: 0; z-index: 100;
     background: var(--bg);
     overflow-y: auto;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    scrollbar-width: thin;
+    scrollbar-gutter: stable;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
     padding: 28px 20px 44px;
   }
   .auth-screen.hidden { display: none; }
@@ -629,7 +631,7 @@ export const DRIVEFLOW_STYLES = `
   .auth-hero-seamless {
     position: relative; z-index: 1;
     display: flex; flex-direction: column; align-items: center; text-align: center;
-    gap: 6px; margin-bottom: 14px;
+    gap: 6px; margin: auto 0 14px;
   }
   .auth-wordmark {
     display: inline-flex; align-items: center; gap: 10px;
@@ -638,6 +640,7 @@ export const DRIVEFLOW_STYLES = `
   .auth-card {
     position: relative; z-index: 1;
     width: 100%; max-width: 480px;
+    margin-bottom: auto;
     background: rgba(235, 243, 238, 0.86);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
