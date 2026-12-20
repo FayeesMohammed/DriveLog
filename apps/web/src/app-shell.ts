@@ -274,8 +274,6 @@ export function renderDriveFlowHtml(): string {
         <button type="button" class="btn btn-sm primary" id="ai-coach-fab" style="display:none;" onclick="toggleAiCoach()">🤖 AI Coach</button>
         <button type="button" class="btn btn-sm danger" id="sos-topbar-btn" style="display:none;" onclick="openSosModal()">🛡️ SOS</button>
 
-        <span class="topbar-school-pill" id="topbar-school-name" title="Active Driving School">DriveLog</span>
-
         <div class="notif-wrap">
           <button class="btn" onclick="toggleNotifPopover()" aria-label="Notifications">
             🔔 <span class="badge" id="unread-badge">0</span>
