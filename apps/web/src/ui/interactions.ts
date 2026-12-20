@@ -512,7 +512,7 @@ export const INTERACTIONS_SCRIPT = `
         '<div class="card"><h3>Invoices</h3>' +
           invs.map((i) => '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);"><strong class="tabular">' + esc(i.invoiceNumber) + '</strong><span>' + fmtINR(i.grandTotal) + ' • <span class="pill ' + (i.status === 'PAID' ? 'success' : 'warning') + '">' + fmtEnum(i.status) + '</span></span></div>').join('') +
         '</div>' +
-        ((appState.role === 'ADMIN' || appState.role === 'OFFICE') ? '<div class="card"><h3>Account Credentials</h3><button class="btn btn-sm" onclick="openResetPasswordModal(\\'' + l.id + '\\', \\'' + esc(l.fullName) + '\\')">🔑 Reset Learner Password</button></div>' : '');
+        ((appState.role === 'ADMIN' || appState.role === 'OFFICE') ? '<div class="card"><h3>Account Credentials</h3><button class="btn btn-sm" onclick="openResetPasswordModal(\\'' + l.id + '\\', \\'' + esc(l.fullName) + '\\', \\'learner\\')">🔑 Reset Learner Password</button></div>' : '');
     }
 
     if (type === 'INSTRUCTOR') {
@@ -531,7 +531,7 @@ export const INTERACTIONS_SCRIPT = `
         '<div class="card"><h3>Assigned Learners (' + learners.length + ')</h3>' +
           learners.map((l) => '<div style="padding:8px 0;border-bottom:1px solid var(--border);"><strong>' + esc(l.fullName) + '</strong><div class="sub">' + l.lessonsCompleted + '/' + l.lessonsTotal + ' lessons • ' + fmtEnum(l.licenceStage) + '</div></div>').join('') +
         '</div>' +
-        ((appState.role === 'ADMIN' || appState.role === 'OFFICE') ? '<div class="card"><h3>Account Credentials</h3><button class="btn btn-sm" onclick="openResetPasswordModal(\\'' + i.id + '\\', \\'' + esc(i.fullName) + '\\')">🔑 Reset Instructor Password</button></div>' : '');
+        ((appState.role === 'ADMIN' || appState.role === 'OFFICE') ? '<div class="card"><h3>Account Credentials</h3><button class="btn btn-sm" onclick="openResetPasswordModal(\\'' + i.id + '\\', \\'' + esc(i.fullName) + '\\', \\'instructor\\')">🔑 Reset Instructor Password</button></div>' : '');
     }
 
     if (type === 'VEHICLE') {
@@ -2098,8 +2098,8 @@ export const INTERACTIONS_SCRIPT = `
     const schoolName = (document.getElementById('auth-school')?.value || '').trim();
     const username = document.getElementById('auth-username').value.trim();
     const password = document.getElementById('auth-password').value;
-    if (!schoolName && username.toLowerCase() !== 'admin') {
-      errEl.textContent = 'Please enter your Driving School Name.';
+    if (!username || !password) {
+      errEl.textContent = 'Please enter your username and password.';
       return;
     }
     try {
@@ -2473,9 +2473,11 @@ export const INTERACTIONS_SCRIPT = `
     }
   }
 
-  function showCredentialSlip(fullName, roleLabel, username, password) {
+  function showCredentialSlip(fullName, roleLabel, username, password, schoolName) {
+    const resolvedSchool = schoolName || (getActiveSchoolName() === 'All Driving Schools' ? 'DriveLog Academy' : getActiveSchoolName());
     const slipText =
-      getActiveSchoolName().toUpperCase() + ' — PORTAL LOGIN SLIP\\n' +
+      resolvedSchool.toUpperCase() + ' — PORTAL LOGIN SLIP\\n' +
+      'Driving School: ' + resolvedSchool + '\\n' +
       'Name: ' + fullName + '\\n' +
       'Portal: ' + roleLabel + '\\n' +
       'Username: ' + username + '\\n' +
@@ -2493,31 +2495,51 @@ export const INTERACTIONS_SCRIPT = `
     );
   }
 
-  function openResetPasswordModal(entityId, fullName) {
+  function openResetPasswordModal(entityId, fullName, entityRole) {
+    const roleVal = entityRole || (String(entityId || '').startsWith('inst-') ? 'instructor' : 'learner');
     showDynamicModal('Reset Account Password — ' + fullName, '' +
-      '<form onsubmit="submitResetPassword(event, \\'' + entityId + '\\', \\'' + esc(fullName) + '\\')">' +
+      '<form onsubmit="submitResetPassword(event, \\'' + entityId + '\\', \\'' + esc(fullName) + '\\', \\'' + roleVal + '\\')">' +
         '<div class="form-group"><label>New Temporary Password *</label><input class="text-input" id="rst-pass" required minlength="3" value="Drive@2026" /></div>' +
         '<div id="rst-err" class="form-error"></div>' +
         '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Reset Password</button></div>' +
       '</form>'
     );
   }
-  async function submitResetPassword(ev, entityId, fullName) {
+  async function submitResetPassword(ev, entityId, fullName, entityRole) {
     ev.preventDefault();
+    const errEl = document.getElementById('rst-err');
+    if (errEl) errEl.textContent = '';
     const newPassword = document.getElementById('rst-pass').value;
-    const res = await fetch('/api/auth/reset-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ linked_entity_id: entityId, newPassword }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      document.getElementById('rst-err').textContent = data.error || 'Reset failed';
-      return;
+    const role = entityRole || (String(entityId || '').startsWith('inst-') ? 'instructor' : 'learner');
+    const entity = role === 'instructor'
+      ? (appState.instructors || []).find((x) => x.id === entityId)
+      : (appState.learners || []).find((x) => x.id === entityId);
+    const schoolId = (entity && entity._schoolId) || (window.__authUser && window.__authUser.school_id) || undefined;
+    try {
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          linked_entity_id: entityId,
+          newPassword,
+          role,
+          full_name: (entity && entity.fullName) || fullName,
+          phone: (entity && entity.phone) || undefined,
+          email: (entity && entity.email) || undefined,
+          school_id: schoolId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (errEl) errEl.textContent = data.error || 'Reset failed';
+        return;
+      }
+      closeDynamicModal();
+      toast('Password reset for ' + fullName, 'success');
+      showCredentialSlip(fullName, fmtEnum(data.user.role), data.user.username, newPassword, data.user.school_name);
+    } catch {
+      if (errEl) errEl.textContent = 'Network error resetting password';
     }
-    closeDynamicModal();
-    toast('Password reset for ' + fullName, 'success');
-    showCredentialSlip(fullName, fmtEnum(data.user.role), data.user.username, newPassword);
   }
 
   async function submitSelfCredentialChange(ev) {

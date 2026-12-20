@@ -1153,7 +1153,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const user = authStore.resetPassword({
         ...body,
-        school_id: sessionUser.school_id || DEFAULT_SCHOOL_ID,
+        school_id: sessionUser.is_super_admin && body.school_id ? body.school_id : (sessionUser.school_id || DEFAULT_SCHOOL_ID),
         is_super_admin: Boolean(sessionUser.is_super_admin),
       });
       await authStore.syncAuthBackupToSupabase();

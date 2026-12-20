@@ -71,7 +71,7 @@ export function renderDriveFlowHtml() {
       <!-- MODE 1: Log In (School Name + Username + Password, Auto-Detect Role) -->
       <form id="auth-login-form" onsubmit="submitLogin(event)">
         <div class="form-group">
-          <label for="auth-school">Driving School Name <span class="sub">(optional for Main Admin)</span></label>
+          <label for="auth-school">Driving School Name <span class="sub">(optional)</span></label>
           <input class="text-input" id="auth-school" list="auth-school-datalist" autocomplete="organization" placeholder="Enter your driving school name" />
           <datalist id="auth-school-datalist"></datalist>
         </div>

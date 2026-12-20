@@ -675,9 +675,9 @@ export class PersistentAuthStore {
     return this.sanitize(rec);
   }
 
-  resetPassword({ linked_entity_id, username, newPassword, school_id, is_super_admin }) {
+  resetPassword({ linked_entity_id, username, newPassword, school_id, is_super_admin, role, full_name, phone, email }) {
     if (!newPassword || String(newPassword).length < 3) throw new Error('New password must be at least 3 characters');
-    const user = this.users.find((u) => {
+    let user = this.users.find((u) => {
       const matchIdentity =
         (linked_entity_id && u.linked_entity_id === linked_entity_id) ||
         (username && u.username.toLowerCase() === String(username).toLowerCase());
@@ -687,7 +687,48 @@ export class PersistentAuthStore {
       }
       return true;
     });
-    if (!user) throw new Error('Account not found for password reset');
+    if (!user) {
+      if (!linked_entity_id && !username) {
+        throw new Error('Account not found for password reset');
+      }
+      const targetRole = role === 'instructor' || String(linked_entity_id || '').startsWith('inst-')
+        ? 'instructor'
+        : 'learner';
+      const targetSchoolId = school_id && school_id !== 'ALL_SCHOOLS' ? school_id : DEFAULT_SCHOOL_ID;
+      const school = this.getSchoolById(targetSchoolId);
+      const baseRaw = String(username || full_name || linked_entity_id || targetRole)
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9._-]+/g, '.')
+        .replace(/^\.+|\.+$/g, '');
+      const base = baseRaw.length >= 3 ? baseRaw.slice(0, 24) : `${targetRole}${baseRaw || '01'}`;
+      let candidate = base;
+      let suffix = 1;
+      while (this.users.some((u) => u.username.toLowerCase() === candidate)) {
+        candidate = `${base}${suffix}`;
+        suffix += 1;
+      }
+      const now = new Date().toISOString();
+      user = {
+        id: crypto.randomUUID(),
+        username: candidate,
+        password_hash: hashPassword(newPassword),
+        role: targetRole,
+        full_name: String(full_name || candidate),
+        phone: phone || null,
+        email: email || null,
+        school_id: school ? school.id : DEFAULT_SCHOOL_ID,
+        school_name: school ? school.school_name : DEFAULT_SCHOOL_NAME,
+        linked_entity_id: linked_entity_id || null,
+        must_change_password: true,
+        created_at: now,
+        updated_at: now,
+      };
+      this.users.push(user);
+      this.save();
+      this.syncToSupabase(user);
+      return this.sanitize(user);
+    }
     user.password_hash = hashPassword(newPassword);
     user.must_change_password = true;
     user.updated_at = new Date().toISOString();
