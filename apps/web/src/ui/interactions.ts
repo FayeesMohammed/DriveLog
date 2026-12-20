@@ -1289,6 +1289,40 @@ export const INTERACTIONS_SCRIPT = `
   }
 
   let learnerProofDataUrl = '';
+  function generateLearnerCourseInvoice() {
+    const sel = document.getElementById('learner-self-inv-course');
+    const courseId = sel ? sel.value : '';
+    const course = getCourse(courseId) || (appState.courses || []).find((c) => c.active);
+    if (!course) return toast('No active course selected', 'error');
+    const stu = getLearner(appState.activeLearnerId);
+    const learnerId = stu ? stu.id : (appState.activeLearnerId || 'stu-self');
+    const base = Number(course.basePrice || 0);
+    const gst = Math.round((base * Number(course.gstPercent || 18)) / 100);
+    const govt = Number(course.govtFee || 0);
+    const inv = {
+      id: 'inv-' + Date.now(),
+      invoiceNumber: 'INV-' + new Date().getFullYear() + '-' + String(appState.invoices.length + 1).padStart(4, '0'),
+      learnerId,
+      title: course.name,
+      issuedAt: new Date().toISOString(),
+      status: 'UNPAID',
+      schoolFeesSubtotal: base,
+      gstAmount: gst,
+      govtFees: govt,
+      grandTotal: base + gst + govt,
+      lines: [
+        { desc: course.name + ' (Base Fee)', amount: base, gst, isGovt: false, category: 'COURSE_FEE' },
+        ...(govt > 0 ? [{ desc: 'Govt / RTO Pass-Through Fee', amount: govt, gst: 0, isGovt: true, category: 'LICENCE_SERVICE' }] : []),
+      ],
+    };
+    appState.invoices.unshift(inv);
+    if (stu && !stu.courseId) stu.courseId = course.id;
+    saveState();
+    toast('Invoice ' + inv.invoiceNumber + ' generated', 'success');
+    renderPage();
+    openUpiCheckoutModal(inv.id);
+  }
+
   function openUpiCheckoutModal(invoiceId) {
     const inv = appState.invoices.find((i) => i.id === invoiceId);
     if (!inv) return;
@@ -1299,10 +1333,10 @@ export const INTERACTIONS_SCRIPT = `
         '<div style="text-align:center;padding:14px;background:var(--surface-subtle);border-radius:10px;">' +
           (upi.qrDataUrl
             ? '<img class="qr-preview-img" src="' + upi.qrDataUrl + '" alt="School UPI QR" />'
-            : '<div style="padding:24px;border:1px dashed var(--border-strong);border-radius:8px;background:#fff;"><div style="font-size:2.2rem;">📱</div><div class="sub">School QR not uploaded yet.<br/>Use the UPI ID below to pay.</div></div>') +
+            : '<div style="padding:24px;border:1px dashed var(--border-strong);border-radius:8px;background:var(--surface-elevated);"><div style="font-size:2.2rem;">📱</div><div class="sub">School QR not uploaded yet.<br/>Use the UPI ID below to pay.</div></div>') +
           '<div style="margin-top:10px;"><strong>' + esc(upi.accountHolder) + '</strong></div>' +
           '<div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;">' +
-            '<code style="background:#fff;padding:4px 8px;border-radius:4px;border:1px solid var(--border);">' + esc(upi.upiId) + '</code>' +
+            '<code style="background:var(--surface-elevated);padding:4px 8px;border-radius:4px;border:1px solid var(--border);">' + esc(upi.upiId) + '</code>' +
             '<button type="button" class="btn btn-sm" onclick="navigator.clipboard?.writeText(\\'' + esc(upi.upiId) + '\\');toast(\\'UPI ID copied\\', \\'success\\')">Copy</button>' +
           '</div>' +
           '<div style="margin-top:10px;font-size:1.25rem;font-weight:700;" class="tabular">' + fmtINR(inv.grandTotal) + '</div>' +
@@ -2354,9 +2388,11 @@ export const INTERACTIONS_SCRIPT = `
         (stu.documents || []).map((d, idx) =>
           '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--border);border-radius:8px;gap:8px;">' +
             '<div><strong>' + esc(d.name) + '</strong><div class="sub">' + (d.fileName ? esc(d.fileName) : 'Pending upload') + '</div></div>' +
-            '<label class="btn btn-sm ' + (d.dataUrl ? 'success' : 'primary') + '" style="cursor:pointer;">' + (d.dataUrl ? '✓ Uploaded' : 'Upload') +
-              '<input type="file" accept="image/png,image/jpeg,application/pdf" style="display:none;" onchange="uploadLearnerDocumentFile(event, \\'' + stu.id + '\\',' + idx + ', true)" />' +
-            '</label>' +
+            (d.dataUrl
+              ? '<span class="pill success">✓ Uploaded (Locked)</span>'
+              : '<label class="btn btn-sm primary" style="cursor:pointer;">Upload' +
+                  '<input type="file" accept="image/png,image/jpeg,application/pdf" style="display:none;" onchange="uploadLearnerDocumentFile(event, \\'' + stu.id + '\\',' + idx + ', true)" />' +
+                '</label>') +
           '</div>'
         ).join('') +
       '</div>' +
@@ -2376,6 +2412,11 @@ export const INTERACTIONS_SCRIPT = `
     if (!file) return;
     const stu = getLearner(learnerId);
     if (!stu || !stu.documents[docIdx]) return;
+    const existingDoc = stu.documents[docIdx];
+    if (existingDoc.dataUrl || existingDoc.status === 'VERIFIED' || existingDoc.status === 'PENDING_VERIFICATION') {
+      toast('Document already uploaded and locked.', 'error');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = async () => {
       const compressed = await compressImageDataUrl(String(reader.result || ''), 1000, 0.78);
