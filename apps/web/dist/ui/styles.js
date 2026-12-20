@@ -788,20 +788,10 @@ export const DRIVEFLOW_STYLES = `
   }
   .pw-eye-btn:hover { color: var(--text); }
 
-  /* Learner AI Driving Coach Floating Widget */
-  .ai-fab {
-    position: fixed; bottom: 24px; right: 24px; z-index: 75;
-    height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nav-border);
-    background: var(--nav-bg); color: #E6ECEE;
-    font-weight: 600; font-size: 0.83rem; cursor: pointer;
-    box-shadow: var(--shadow-md);
-    display: inline-flex; align-items: center; gap: 8px;
-    transition: transform var(--transition), background var(--transition);
-  }
-  .ai-fab:hover { background: var(--nav-hover); transform: translateY(-1px); }
+  /* Learner AI Driving Coach Panel */
   .ai-chat-panel {
-    position: fixed; bottom: 78px; right: 24px; z-index: 76;
-    width: 380px; max-width: calc(100vw - 24px); height: 500px; max-height: 75vh;
+    position: fixed; top: 66px; right: 20px; z-index: 76;
+    width: 380px; max-width: calc(100vw - 24px); height: 500px; max-height: calc(100vh - 84px);
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
     box-shadow: var(--shadow-lg); display: none; flex-direction: column; overflow: hidden;
   }

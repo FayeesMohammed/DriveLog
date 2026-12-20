@@ -271,6 +271,7 @@ export function renderDriveFlowHtml(): string {
           <span class="kbd">⌘K</span>
         </button>
 
+        <button type="button" class="btn btn-sm primary" id="ai-coach-fab" style="display:none;" onclick="toggleAiCoach()">🤖 AI Coach</button>
         <button type="button" class="btn btn-sm danger" id="sos-topbar-btn" style="display:none;" onclick="openSosModal()">🛡️ SOS</button>
 
         <span class="topbar-school-pill" id="topbar-school-name" title="Active Driving School">DriveLog</span>
@@ -337,8 +338,7 @@ export function renderDriveFlowHtml(): string {
 
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
-  <!-- Learner AI Driving Coach Floating Widget -->
-  <button type="button" class="ai-fab" id="ai-coach-fab" style="display:none;" onclick="toggleAiCoach()">🤖 AI Driving Coach</button>
+  <!-- Learner AI Driving Coach Panel -->
   <div class="ai-chat-panel" id="ai-chat-panel" role="dialog" aria-label="AI Driving Coach">
     <div class="ai-chat-head">
       <div><strong>DriveLog AI Driving Coach</strong><div style="font-size:0.72rem;opacity:0.8;">Indian RTO & Practical Driving Mentor</div></div>
