@@ -4,6 +4,7 @@ import { CLIENT_FORMATTERS_AND_DATA } from './ui/formatters.js';
 import { CLIENT_STORE_SCRIPT } from './ui/store.js';
 import { ADMIN_VIEWS_SCRIPT } from './ui/views-admin.js';
 import { PORTAL_VIEWS_SCRIPT } from './ui/views-portals.js';
+import { DATETIME_PICKER_SCRIPT } from './ui/datetime-picker.js';
 import { INTERACTIONS_SCRIPT } from './ui/interactions.js';
 
 export function renderDriveFlowHtml(): string {
@@ -361,6 +362,7 @@ export function renderDriveFlowHtml(): string {
     ${CLIENT_STORE_SCRIPT}
     ${ADMIN_VIEWS_SCRIPT}
     ${PORTAL_VIEWS_SCRIPT}
+    ${DATETIME_PICKER_SCRIPT}
     ${INTERACTIONS_SCRIPT}
   </script>
 </body>

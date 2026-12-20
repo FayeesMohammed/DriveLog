@@ -86,6 +86,7 @@ export const INTERACTIONS_SCRIPT = `
     if (el) el.classList.remove('open');
   }
   function closeDynamicModal() {
+    if (typeof closeDtpPopover === 'function') closeDtpPopover();
     closeModal('dynamic-modal');
   }
   function showDynamicModal(title, bodyHtml, large) {
@@ -94,6 +95,7 @@ export const INTERACTIONS_SCRIPT = `
     document.getElementById('dynamic-modal-title').textContent = title;
     document.getElementById('dynamic-modal-body').innerHTML = bodyHtml;
     openModal('dynamic-modal');
+    if (typeof enhanceDateTimePickers === 'function') enhanceDateTimePickers(modal);
   }
 
   function toggleMobileNav(open) {
@@ -1995,6 +1997,7 @@ export const INTERACTIONS_SCRIPT = `
   async function initAuth() {
     populateIndianStates();
     loadSchoolDatalist();
+    if (typeof enhanceDateTimePickers === 'function') enhanceDateTimePickers(document.getElementById('auth-screen'));
     try {
       const res = await fetch('/api/auth/session');
       const data = await res.json();

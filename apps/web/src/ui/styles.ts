@@ -1,4 +1,5 @@
 import { CAR_LOADER_STYLES } from './car-loader.js';
+import { DATETIME_PICKER_STYLES } from './datetime-picker.js';
 
 export const DRIVEFLOW_STYLES = `
   :root {
@@ -46,6 +47,7 @@ export const DRIVEFLOW_STYLES = `
   }
 
   ${CAR_LOADER_STYLES}
+  ${DATETIME_PICKER_STYLES}
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
