@@ -455,15 +455,33 @@ export const PORTAL_VIEWS_SCRIPT = `
   }
 
   function renderLearnerFinance() {
-    const stu = getLearner(appState.activeLearnerId) || { id: appState.activeLearnerId || 'stu-self', documents: [] };
+    const stu = getLearner(appState.activeLearnerId) || { id: appState.activeLearnerId || 'stu-self', documents: [], courseId: '' };
     const myInvoices = appState.invoices.filter((i) => i.learnerId === stu.id);
     const pendingDocs = stu ? (stu.documents || []).filter((d) => d.status !== 'VERIFIED').length : 0;
+    const activeCourses = (appState.courses || []).filter((c) => c.active);
+    const enrolledCourse = (stu.courseId && getCourse(stu.courseId)) || activeCourses[0] || null;
+    const upi = appState.upiSettings || {};
+
     return '' +
       (pendingDocs > 0 ? '<div class="alert-box warning" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><span>⏳ <strong>Verification Pending:</strong> Please upload or wait for school verification of your ' + pendingDocs + ' document(s).</span><button class="btn btn-sm" onclick="navigate(\\'documents\\')">Upload / View Documents</button></div>' : '') +
       '<div class="page-header">' +
         '<div><h1>My Fees, Payments & Receipts</h1><p>View GST-compliant fee breakdowns, pay via GPay / UPI QR, and download receipts.</p></div>' +
       '</div>' +
-      '<div style="display:flex;flex-direction:column;gap:16px;">' +
+
+      '<div class="card">' +
+        '<div class="card-head"><h2>School GPay / UPI Payment Details</h2><span class="pill info">' + esc(getActiveSchoolName()) + '</span></div>' +
+        '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">' +
+          (upi.qrDataUrl ? '<img class="qr-preview-img" src="' + upi.qrDataUrl + '" alt="School UPI QR" style="max-width:120px;max-height:120px;" />' : '') +
+          '<div style="flex:1;min-width:220px;">' +
+            '<div class="sub">' + esc(upi.instructions || 'Pay exact invoice amount via GPay, PhonePe, or Paytm and submit your UTR reference.') + '</div>' +
+            (upi.upiId
+              ? '<div style="display:flex;align-items:center;gap:8px;margin-top:8px;"><strong>UPI ID:</strong> <code style="background:var(--surface-elevated);padding:4px 8px;border-radius:4px;border:1px solid var(--border);">' + esc(upi.upiId) + '</code><button type="button" class="btn btn-sm" onclick="navigator.clipboard?.writeText(\\'' + esc(upi.upiId) + '\\');toast(\\'UPI ID copied\\', \\'success\\')">Copy</button></div>'
+              : '<div class="sub" style="margin-top:8px;">UPI ID / QR will appear once configured by your driving school admin.</div>') +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      (myInvoices.length ? '<div style="display:flex;flex-direction:column;gap:16px;">' +
         myInvoices.map((i) => {
           const tone = i.status === 'PAID' ? 'success' : i.status === 'VERIFICATION_PENDING' ? 'warning' : i.status === 'REJECTED' ? 'danger' : 'info';
           return '<div class="card">' +
@@ -493,7 +511,26 @@ export const PORTAL_VIEWS_SCRIPT = `
             '</div>' +
           '</div>';
         }).join('') +
-      '</div>';
+      '</div>'
+      : '<div class="card">' +
+          '<div class="empty-state" style="padding:28px;">' +
+            '<div style="font-size:1.8rem;margin-bottom:6px;">🧾</div>' +
+            '<strong>No invoices issued yet</strong>' +
+            '<div class="sub" style="margin:6px 0 14px;">' +
+              (enrolledCourse
+                ? 'Generate your GST invoice for <strong>' + esc(enrolledCourse.name) + '</strong> (' + fmtINR(enrolledCourse.totalPrice + Number(enrolledCourse.govtFee || 0)) + ') to pay via GPay / UPI.'
+                : 'Your driving school office will issue your fee invoice once an active course is assigned.') +
+            '</div>' +
+            (enrolledCourse
+              ? '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center;">' +
+                  '<select class="select-input" id="learner-self-inv-course" style="min-width:220px;">' +
+                    activeCourses.map((c) => '<option value="' + c.id + '" ' + (c.id === enrolledCourse.id ? 'selected' : '') + '>' + esc(c.name) + ' — ' + fmtINR(c.totalPrice + Number(c.govtFee || 0)) + '</option>').join('') +
+                  '</select>' +
+                  '<button class="btn primary" onclick="generateLearnerCourseInvoice()">📱 Generate Invoice &amp; Pay</button>' +
+                '</div>'
+              : '') +
+          '</div>' +
+        '</div>');
   }
 
   // ==================== LEARNER DOCUMENTS & PROFILE ====================
@@ -521,8 +558,9 @@ export const PORTAL_VIEWS_SCRIPT = `
         '<h2>Verification Documents</h2>' +
         '<div style="display:flex;flex-direction:column;gap:12px;">' +
           docs.map((d, idx) => {
+            const isLocked = Boolean(d.dataUrl) || d.status === 'VERIFIED' || d.status === 'PENDING_VERIFICATION';
             const tone = d.status === 'VERIFIED' ? 'success' : d.status === 'REJECTED' ? 'danger' : 'warning';
-            const statusLabel = d.status === 'VERIFIED' ? 'Verified' : d.status === 'REJECTED' ? 'Rejected (Re-upload)' : 'Pending Verification';
+            const statusLabel = d.status === 'VERIFIED' ? 'Verified' : d.status === 'REJECTED' ? 'Rejected' : d.dataUrl ? 'Uploaded (Pending Review)' : 'Pending Upload';
             return '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:12px;border:1px solid var(--border);border-radius:8px;">' +
               '<div>' +
                 '<div style="display:flex;align-items:center;gap:8px;"><strong>' + esc(d.name) + '</strong><span class="pill ' + tone + '">' + statusLabel + '</span></div>' +
@@ -531,9 +569,11 @@ export const PORTAL_VIEWS_SCRIPT = `
               '</div>' +
               '<div style="display:flex;gap:8px;align-items:center;">' +
                 (d.dataUrl ? '<button class="btn btn-sm" onclick="previewLearnerDoc(\\'' + stu.id + '\\',' + idx + ')">Preview</button>' : '') +
-                '<label class="btn btn-sm primary" style="cursor:pointer;">' + (d.dataUrl ? 'Re-upload' : 'Upload File') +
-                  '<input type="file" accept="image/png,image/jpeg,application/pdf" style="display:none;" onchange="uploadLearnerDocumentFile(event, \\'' + stu.id + '\\',' + idx + ')" />' +
-                '</label>' +
+                (isLocked
+                  ? '<span class="pill success">✓ Uploaded (Locked)</span>'
+                  : '<label class="btn btn-sm primary" style="cursor:pointer;">Upload File' +
+                      '<input type="file" accept="image/png,image/jpeg,application/pdf" style="display:none;" onchange="uploadLearnerDocumentFile(event, \\'' + stu.id + '\\',' + idx + ')" />' +
+                    '</label>') +
               '</div>' +
             '</div>';
           }).join('') +

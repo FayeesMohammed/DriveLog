@@ -4,7 +4,6 @@ import { CLIENT_FORMATTERS_AND_DATA } from './ui/formatters.js';
 import { CLIENT_STORE_SCRIPT } from './ui/store.js';
 import { ADMIN_VIEWS_SCRIPT } from './ui/views-admin.js';
 import { PORTAL_VIEWS_SCRIPT } from './ui/views-portals.js';
-import { DATETIME_PICKER_SCRIPT } from './ui/datetime-picker.js';
 import { INTERACTIONS_SCRIPT } from './ui/interactions.js';
 
 export function renderDriveFlowHtml(): string {
@@ -72,7 +71,7 @@ export function renderDriveFlowHtml(): string {
       <!-- MODE 1: Log In (School Name + Username + Password, Auto-Detect Role) -->
       <form id="auth-login-form" onsubmit="submitLogin(event)">
         <div class="form-group">
-          <label for="auth-school">Driving School Name <span class="sub">(optional)</span></label>
+          <label for="auth-school">Driving School Name <span class="sub">(optional for Main Admin)</span></label>
           <input class="text-input" id="auth-school" list="auth-school-datalist" autocomplete="organization" placeholder="Enter your driving school name" />
           <datalist id="auth-school-datalist"></datalist>
         </div>
@@ -275,6 +274,8 @@ export function renderDriveFlowHtml(): string {
         <button type="button" class="btn btn-sm primary" id="ai-coach-fab" style="display:none;" onclick="toggleAiCoach()">🤖 AI Coach</button>
         <button type="button" class="btn btn-sm danger" id="sos-topbar-btn" style="display:none;" onclick="openSosModal()">🛡️ SOS</button>
 
+        <span class="topbar-school-pill" id="topbar-school-name" title="Active Driving School">DriveLog</span>
+
         <div class="notif-wrap">
           <button class="btn" onclick="toggleNotifPopover()" aria-label="Notifications">
             🔔 <span class="badge" id="unread-badge">0</span>
@@ -362,7 +363,6 @@ export function renderDriveFlowHtml(): string {
     ${CLIENT_STORE_SCRIPT}
     ${ADMIN_VIEWS_SCRIPT}
     ${PORTAL_VIEWS_SCRIPT}
-    ${DATETIME_PICKER_SCRIPT}
     ${INTERACTIONS_SCRIPT}
   </script>
 </body>
