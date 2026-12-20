@@ -304,57 +304,108 @@ export const PORTAL_VIEWS_SCRIPT = `
 
   function renderLearnerCourse() {
     const stu = getLearner(appState.activeLearnerId);
-    const crs = stu ? (getCourse(stu.courseId) || appState.courses.find((c) => c.active)) : appState.courses.find((c) => c.active);
-    if (!crs) {
-      return '<div class="page-header"><div><h1>My Course & Fee Log</h1><p>Your enrolled package, transparent fee breakdown, and active add-on options.</p></div></div>' +
-        '<div class="card"><div class="empty-state">No active courses configured yet. Please check with your driving school office.</div></div>';
-    }
+    const activeCourses = (appState.courses || []).filter((c) => c.active === true);
+    const crs = stu && stu.courseId ? getCourse(stu.courseId) : null;
     const inst = stu ? getInstructor(stu.instructorId) : null;
-    const addOns = appState.courses.filter((c) => c.id !== crs.id && c.active === true);
     const pct = stu && stu.lessonsTotal > 0 ? Math.round((stu.lessonsCompleted / stu.lessonsTotal) * 100) : 0;
-    const gstAmt = Math.round((crs.basePrice * crs.gstPercent) / 100);
-    const govtFee = crs.requiresLicenceTrack ? 1500 : 0;
     const priceLogs = (appState.coursePriceLogs || []).slice(0, 5);
 
-    return '' +
-      '<div class="page-header"><div><h1>My Course & Fee Log</h1><p>Your enrolled package, transparent fee breakdown, and active add-on options.</p></div></div>' +
+    const cat = appState.learnerCourseCat || 'ALL';
+    const catalogList = activeCourses.filter((c) => {
+      if (cat === 'ALL') return true;
+      if (cat === 'COURSE_ONLY') return c.productType === 'COURSE_PACKAGE' && !c.requiresLicenceTrack;
+      if (cat === 'WITH_LICENCE') return c.productType === 'COURSE_PACKAGE' && Boolean(c.requiresLicenceTrack);
+      if (cat === 'ADD_ONS') return c.productType !== 'COURSE_PACKAGE';
+      return true;
+    });
+
+    const enrolledSection = crs ? (
       '<div class="grid-2">' +
         '<div class="card">' +
-          '<span class="pill indigo">' + esc(crs.code) + '</span>' +
+          '<span class="pill success">' + esc(crs.code) + ' • Enrolled</span>' +
           '<h2 style="margin-top:8px;">' + esc(crs.name) + '</h2>' +
-          '<div class="sub" style="margin-bottom:12px;">Assigned Instructor: <strong>' + esc(inst ? inst.fullName : '—') + '</strong> • Duration: ' + crs.durationMins + ' mins/lesson</div>' +
-          '<div style="display:flex;justify-content:space-between;font-size:0.84rem;margin-bottom:6px;"><span>Practical Lessons Completed</span><strong class="tabular">' + (stu ? stu.lessonsCompleted : 0) + ' / ' + (stu ? stu.lessonsTotal : 0) + ' (' + pct + '%)</strong></div>' +
+          '<div class="sub" style="margin-bottom:12px;">Assigned Instructor: <strong>' + esc(inst ? inst.fullName : 'Pending Assignment') + '</strong> • Duration: ' + crs.durationMins + ' mins/lesson</div>' +
+          '<div style="display:flex;justify-content:space-between;font-size:0.84rem;margin-bottom:6px;"><span>Practical Lessons Completed</span><strong class="tabular">' + (stu ? stu.lessonsCompleted : 0) + ' / ' + (stu ? stu.lessonsTotal : crs.lessonCount) + ' (' + pct + '%)</strong></div>' +
           '<div class="progress-track" style="margin-bottom:14px;"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-            '<span class="pill success">Simulator Included</span>' +
-            '<span class="pill success">Theory Prep Included</span>' +
-            '<span class="pill info">Dual-Control Vehicle</span>' +
+            (crs.includesSimulator ? '<span class="pill success">Simulator Included</span>' : '') +
+            (crs.includesTheory ? '<span class="pill success">Theory Prep Included</span>' : '') +
+            (crs.requiresDualControl ? '<span class="pill info">Dual-Control Vehicle</span>' : '') +
           '</div>' +
         '</div>' +
         '<div class="card">' +
-          '<h2>Course Fee & Price Log</h2>' +
+          '<h2>Course Fee &amp; Price Log</h2>' +
           '<div style="display:flex;flex-direction:column;gap:8px;font-size:0.86rem;margin-bottom:12px;">' +
             '<div style="display:flex;justify-content:space-between;"><span>Base Course Fee</span><strong class="tabular">' + fmtINR(crs.basePrice) + '</strong></div>' +
-            '<div style="display:flex;justify-content:space-between;"><span>GST (' + crs.gstPercent + '%)</span><strong class="tabular">' + fmtINR(gstAmt) + '</strong></div>' +
-            '<div style="display:flex;justify-content:space-between;"><span>Pass-Through RTO Govt Fees</span><strong class="tabular">' + fmtINR(govtFee) + '</strong></div>' +
+            '<div style="display:flex;justify-content:space-between;"><span>GST (' + crs.gstPercent + '%)</span><strong class="tabular">' + fmtINR(Math.round((Number(crs.basePrice || 0) * Number(crs.gstPercent || 0)) / 100)) + '</strong></div>' +
+            '<div style="display:flex;justify-content:space-between;"><span>Pass-Through RTO Govt Fees</span><strong class="tabular">' + fmtINR(Number(crs.govtFee || 0)) + '</strong></div>' +
             '<hr style="border:none;border-top:1px solid var(--border);width:100%;" />' +
-            '<div style="display:flex;justify-content:space-between;font-size:1rem;"><strong>Total Course Payable</strong><strong class="tabular text-primary">' + fmtINR(crs.totalPrice + govtFee) + '</strong></div>' +
+            '<div style="display:flex;justify-content:space-between;font-size:1rem;"><strong>Total Course Payable</strong><strong class="tabular text-primary">' + fmtINR(Number(crs.totalPrice || 0) + Number(crs.govtFee || 0)) + '</strong></div>' +
           '</div>' +
           (priceLogs.length ? '<div class="sub" style="margin-bottom:6px;font-weight:600;">Recent Price History</div>' +
             priceLogs.map((lg) => '<div class="sub tabular" style="padding:4px 0;border-top:1px solid var(--border);">' + esc(lg.courseCode) + ': ' + fmtINR(lg.previousTotalPrice) + ' → <strong>' + fmtINR(lg.newTotalPrice) + '</strong> (' + fmtDateIST(lg.updatedAt) + ')</div>').join('') : '') +
         '</div>' +
-      '</div>' +
-      '<div class="card">' +
-        '<h2>Available Active Add-Ons & Extra Lessons</h2>' +
-        '<div class="grid-3">' +
-          addOns.map((a) => '' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;padding:12px;border:1px solid var(--border);border-radius:8px;">' +
-              '<div><strong>' + esc(a.name) + '</strong><div class="sub">' + a.lessonCount + ' lesson(s) • ' + fmtINR(a.totalPrice) + ' incl. GST</div></div>' +
-              '<button class="btn btn-sm primary" onclick="requestAddOnInvoice(\\'' + a.id + '\\')">Request</button>' +
-            '</div>'
+      '</div>'
+    ) : '';
+
+    return '' +
+      '<div class="page-header"><div><h1>Courses &amp; Pricing</h1><p>Browse active driving school packages, compare fees, and add a course to enroll automatically.</p></div></div>' +
+      enrolledSection +
+      '<div class="toolbar">' +
+        '<div class="seg-track">' +
+          [
+            ['ALL', 'All Active Packages'],
+            ['COURSE_ONLY', 'Course Only'],
+            ['WITH_LICENCE', 'With Licence Service'],
+            ['ADD_ONS', 'Add-Ons & Refreshers'],
+          ].map(([k, lbl]) =>
+            '<button class="seg-btn ' + (cat === k ? 'active' : '') + '" onclick="appState.learnerCourseCat=\\'' + k + '\\';saveState(true);renderPage()">' + lbl + '</button>'
           ).join('') +
         '</div>' +
-      '</div>';
+      '</div>' +
+      (catalogList.length ? '<div class="pricing-grid">' +
+        catalogList.map((c) => {
+          const gstAmt = Math.round((Number(c.basePrice || 0) * Number(c.gstPercent || 0)) / 100);
+          const govtAmt = Number(c.govtFee || 0);
+          const isEnrolled = Boolean(stu && stu.courseId === c.id);
+          const features = Array.isArray(c.features) && c.features.length ? c.features : [
+            c.lessonCount + ' Practical Lessons (' + c.durationMins + ' mins each)',
+            c.requiresDualControl ? 'Dual-Control Safety Vehicle' : 'Standard Training Vehicle',
+            c.includesTheory ? 'RTO Theory & Mock Test Prep Included' : 'On-Road Practical Focus',
+            c.requiresLicenceTrack ? 'LL & DL Application Tracking' : 'Skill Refresher Certification',
+          ];
+          return '<div class="pricing-card ' + (c.isPopular ? 'popular' : '') + '">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+              '<span class="pill tabular">' + esc(c.code) + '</span>' +
+              '<div style="display:flex;gap:6px;align-items:center;">' +
+                (c.isPopular ? '<span class="popular-badge">Popular</span>' : '') +
+                (isEnrolled ? '<span class="pill success">✓ Current</span>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div>' +
+              '<h3 style="margin:0 0 2px;font-size:1.05rem;">' + esc(c.name) + '</h3>' +
+              '<div class="sub">' + fmtEnum(c.productType) + '</div>' +
+            '</div>' +
+            '<div>' +
+              '<div class="pricing-price">' + fmtINR(c.basePrice) + ' <span class="sub" style="font-size:0.78rem;font-weight:500;">Base Fee</span></div>' +
+              '<div class="sub tabular" style="margin-top:3px;">+ ' + c.gstPercent + '% GST (' + fmtINR(gstAmt) + ')' + (govtAmt > 0 ? ' + Govt Fee (' + fmtINR(govtAmt) + ')' : '') + ' = <strong>' + fmtINR(c.totalPrice + govtAmt) + '</strong></div>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              (c.requiresDualControl ? '<span class="pill info">Dual Control</span>' : '') +
+              (c.includesSimulator ? '<span class="pill">Simulator</span>' : '') +
+              (c.includesTheory ? '<span class="pill">Theory</span>' : '') +
+            '</div>' +
+            '<ul class="feature-list">' +
+              features.map((f) => '<li><span class="feature-check">✓</span><span>' + esc(f) + '</span></li>').join('') +
+            '</ul>' +
+            '<div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;">' +
+              (isEnrolled
+                ? '<span class="pill success">✓ Enrolled in Admin Portal</span>'
+                : '<button class="btn primary" style="width:100%;" onclick="learnerEnrollCourse(\\'' + c.id + '\\')">+ Add Course</button>') +
+            '</div>' +
+          '</div>';
+        }).join('') +
+      '</div>' : '<div class="card"><div class="empty-state">No active courses configured in this category yet. Please check with your driving school office.</div></div>');
   }
 
   let mockQuizState = {

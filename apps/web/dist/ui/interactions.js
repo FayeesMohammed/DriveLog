@@ -1289,6 +1289,71 @@ export const INTERACTIONS_SCRIPT = `
   }
 
   let learnerProofDataUrl = '';
+  function learnerEnrollCourse(courseId) {
+    const course = getCourse(courseId);
+    if (!course || !course.active) return toast('This course is not active', 'error');
+    const u = window.__authUser;
+    let stu = getLearner(appState.activeLearnerId);
+    if (!stu) {
+      const stuId = (u && u.linked_entity_id) || appState.activeLearnerId || ('stu-' + Date.now());
+      stu = {
+        id: stuId,
+        fullName: (u && u.full_name) || 'Learner',
+        phone: (u && u.phone) || '',
+        email: (u && u.email) || '',
+        address: '',
+        vehicleChoice: 'CAR_ONLY',
+        courseId: course.id,
+        instructorId: '',
+        lessonsTotal: course.lessonCount,
+        lessonsCompleted: 0,
+        existingLicenceStatus: 'NONE',
+        licenceStage: 'ENQUIRY_ADMISSION',
+        llNumber: '',
+        dlNumber: '',
+        mockReadiness: 0,
+        skills: { clutch: 0, steering: 0, braking: 0, lane: 0, parking: 0 },
+        attendance: [],
+        documents: [],
+      };
+      appState.learners.unshift(stu);
+      appState.activeLearnerId = stu.id;
+    } else {
+      stu.courseId = course.id;
+      if (course.productType === 'COURSE_PACKAGE') {
+        stu.lessonsTotal = Number(course.lessonCount || 20);
+      } else {
+        stu.lessonsTotal = Number(stu.lessonsTotal || 0) + Number(course.lessonCount || 1);
+      }
+    }
+
+    const base = Number(course.basePrice || 0);
+    const gst = Math.round((base * Number(course.gstPercent || 18)) / 100);
+    const govt = Number(course.govtFee || 0);
+    const inv = {
+      id: 'inv-' + Date.now(),
+      invoiceNumber: 'INV-' + new Date().getFullYear() + '-' + String(appState.invoices.length + 1).padStart(4, '0'),
+      learnerId: stu.id,
+      title: course.name,
+      issuedAt: new Date().toISOString(),
+      status: 'UNPAID',
+      schoolFeesSubtotal: base,
+      gstAmount: gst,
+      govtFees: govt,
+      grandTotal: base + gst + govt,
+      lines: [
+        { desc: course.name + ' (Base Fee)', amount: base, gst, isGovt: false, category: course.productType === 'COURSE_PACKAGE' ? 'COURSE_FEE' : 'ADD_ON' },
+        ...(govt > 0 ? [{ desc: 'Govt / RTO Pass-Through Fee', amount: govt, gst: 0, isGovt: true, category: 'LICENCE_SERVICE' }] : []),
+      ],
+    };
+    appState.invoices.unshift(inv);
+    pushNotification('ADMIN', 'NORMAL', 'New Course Registration: ' + stu.fullName, 'Enrolled in ' + course.name + ' (' + inv.invoiceNumber + ').', 'students');
+    pushNotification('OFFICE', 'NORMAL', 'New Course Registration: ' + stu.fullName, 'Enrolled in ' + course.name + ' (' + inv.invoiceNumber + ').', 'students');
+    saveState();
+    toast('Registered for ' + course.name + '! Invoice ' + inv.invoiceNumber + ' created.', 'success');
+    renderPage();
+  }
+
   function generateLearnerCourseInvoice() {
     const sel = document.getElementById('learner-self-inv-course');
     const courseId = sel ? sel.value : '';
@@ -1758,6 +1823,25 @@ export const INTERACTIONS_SCRIPT = `
         dl.innerHTML = data.schools.map((s) => '<option value="' + esc(s.school_name) + '"></option>').join('');
       }
     } catch {}
+  }
+
+  function openAuthFromHome(mode) {
+    const home = document.getElementById('auth-home-view');
+    const wm = document.getElementById('auth-hero-wordmark');
+    const card = document.getElementById('auth-card');
+    if (home) home.style.display = 'none';
+    if (wm) wm.style.display = 'flex';
+    if (card) card.style.display = 'block';
+    switchAuthMode(mode || 'login');
+  }
+
+  function backToHomeView() {
+    const home = document.getElementById('auth-home-view');
+    const wm = document.getElementById('auth-hero-wordmark');
+    const card = document.getElementById('auth-card');
+    if (home) home.style.display = 'flex';
+    if (wm) wm.style.display = 'none';
+    if (card) card.style.display = 'none';
   }
 
   function switchAuthMode(mode) {
@@ -2488,7 +2572,7 @@ export const INTERACTIONS_SCRIPT = `
     const errEl = document.getElementById('auth-error');
     if (errEl) errEl.textContent = '';
     updateSchoolBrandingUI();
-    switchAuthMode('login');
+    backToHomeView();
     document.getElementById('auth-screen').classList.remove('hidden');
     initAuthPovCanvas();
     toast('Signed out cleanly', 'success');

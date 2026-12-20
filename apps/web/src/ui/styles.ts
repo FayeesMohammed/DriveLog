@@ -653,6 +653,43 @@ export const DRIVEFLOW_STYLES = `
     transition: max-width var(--transition);
   }
   .auth-card.wide { max-width: 620px; }
+  /* DriveLog Homepage (over POV Sunrise Road, Deep Botanical Pine CTAs) */
+  .home-shell {
+    position: relative; z-index: 1; width: 100%; max-width: 1060px;
+    display: flex; flex-direction: column; gap: 28px; padding: 8px 0 24px;
+  }
+  .home-nav {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 12px 18px; border-radius: var(--radius-lg);
+    background: rgba(235, 243, 238, 0.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(158, 185, 166, 0.65);
+  }
+  .home-hero {
+    text-align: center; padding: 40px 28px; border-radius: var(--radius-lg);
+    background: rgba(235, 243, 238, 0.84); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(158, 185, 166, 0.65); box-shadow: var(--shadow-lg);
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  .home-hero h1 {
+    margin: 0; font-size: clamp(1.75rem, 3.2vw, 2.5rem); font-weight: 700;
+    letter-spacing: -0.03em; color: var(--pine-deep); line-height: 1.15; max-width: 720px;
+  }
+  .home-hero p {
+    margin: 0; font-size: 0.98rem; color: var(--text-secondary); max-width: 620px;
+  }
+  .home-pillars {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;
+  }
+  .home-pillar-card {
+    padding: 20px; border-radius: var(--radius-lg);
+    background: rgba(235, 243, 238, 0.84); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(158, 185, 166, 0.65); box-shadow: var(--shadow-sm);
+  }
+  .home-pillar-card h3 { margin: 0 0 6px; font-size: 0.95rem; color: var(--pine-deep); }
+  .home-pillar-card p { margin: 0; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5; }
+  @media (max-width: 780px) {
+    .home-pillars { grid-template-columns: 1fr; }
+  }
   .auth-screen .btn.primary {
     background: var(--pine-deep); border-color: var(--pine-deep); color: var(--surface-elevated);
   }

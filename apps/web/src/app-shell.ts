@@ -52,17 +52,61 @@ export function renderDriveFlowHtml(): string {
     </div>
   </aside>
 
-  <!-- Unified Frosted Log In / Sign Up Screen over First-Person POV Sunrise Road -->
-  <div class="auth-screen" id="auth-screen" role="dialog" aria-modal="true" aria-label="DriveLog Authentication">
+  <!-- Unified Homepage + Frosted Log In / Sign Up Screen over First-Person POV Sunrise Road -->
+  <div class="auth-screen" id="auth-screen" role="dialog" aria-modal="true" aria-label="DriveLog Platform">
     <canvas id="auth-pov-canvas" aria-hidden="true"></canvas>
-    <div class="auth-hero-seamless">
+
+    <!-- Public DriveLog Homepage -->
+    <div class="home-shell" id="auth-home-view">
+      <nav class="home-nav" aria-label="Homepage Navigation">
+        <div class="auth-wordmark">
+          <span class="brand-mark" style="background:var(--pine-deep);color:var(--surface-elevated);border-color:var(--pine-border);">DL</span>
+          <span>DriveLog</span>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="btn" onclick="openAuthFromHome('login')">Log In</button>
+          <button type="button" class="btn primary" onclick="openAuthFromHome('signup')">Sign Up</button>
+        </div>
+      </nav>
+
+      <section class="home-hero">
+        <span class="pill" style="background:var(--surface-muted);color:var(--pine-deep);border:1px solid var(--border-strong);">Multi-School Driving Academy SaaS</span>
+        <h1>Modern Driving School Operations, Reimagined.</h1>
+        <p>Manage learner admissions, dual-control fleets, GST invoicing, live GPS pickup tracking, and 7-stage RTO licence lifecycles from one calm, multi-tenant workspace.</p>
+        <div class="toolbar" style="justify-content:center;margin-top:6px;">
+          <button type="button" class="btn primary" style="height:42px;padding:0 22px;" onclick="openAuthFromHome('login')">Sign In to Your School</button>
+          <button type="button" class="btn" style="height:42px;padding:0 22px;" onclick="openAuthFromHome('signup')">Register as Learner / Driving School</button>
+        </div>
+      </section>
+
+      <section class="home-pillars">
+        <div class="home-pillar-card">
+          <h3>🏫 Driving Schools &amp; Office</h3>
+          <p>Enquiries, trial bookings, instructor payroll, GST invoices, UPI QR verification, fleet cost/km, and document approvals.</p>
+        </div>
+        <div class="home-pillar-card">
+          <h3>🧑‍🏫 Instructors</h3>
+          <p>Daily lesson schedules, skill assessments, live GPS pickup &amp; drop sharing, leave requests, and instant SOS safety alerts.</p>
+        </div>
+        <div class="home-pillar-card">
+          <h3>🎓 Learners</h3>
+          <p>Choose courses &amp; packages, self-book slots, track 7-stage licence progress, practice multilingual RTO mock tests, and get AI coaching.</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="auth-hero-seamless" id="auth-hero-wordmark" style="display:none;">
       <div class="auth-wordmark">
         <span class="brand-mark" style="background:var(--pine-deep);color:var(--surface-elevated);border-color:var(--pine-border);">DL</span>
         <span>DriveLog</span>
       </div>
     </div>
 
-    <div class="auth-card" id="auth-card">
+    <div class="auth-card" id="auth-card" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <button type="button" class="btn btn-sm ghost" onclick="backToHomeView()">← Back to Home</button>
+        <span class="sub">Asia/Kolkata (IST)</span>
+      </div>
       <div class="auth-mode-tabs" id="auth-mode-tabs">
         <button type="button" class="portal-tab-btn active" data-mode="login" onclick="switchAuthMode('login')">Log In</button>
         <button type="button" class="portal-tab-btn" data-mode="signup" onclick="switchAuthMode('signup')">Sign Up</button>
