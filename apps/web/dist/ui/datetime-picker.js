@@ -13,12 +13,12 @@ export const DATETIME_PICKER_STYLES = `
     cursor: pointer; text-align: left;
     transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
   }
-  .df-dtp-trigger:hover { border-color: #93C5FD; background: #F8FAFC; }
+  .df-dtp-trigger:hover { border-color: #6EE7B7; background: #F8FAFC; }
   .df-dtp-trigger:focus-visible, .df-dtp-trigger.open {
-    border-color: #2563EB; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); outline: none;
+    border-color: #157A5C; box-shadow: 0 0 0 3px rgba(21, 122, 92, 0.16); outline: none;
   }
   .df-dtp-trigger.placeholder { color: #64748B; font-weight: 400; }
-  .df-dtp-icon { color: #2563EB; display: inline-flex; align-items: center; flex-shrink: 0; }
+  .df-dtp-icon { color: #157A5C; display: inline-flex; align-items: center; flex-shrink: 0; }
 
   .df-dtp-popover {
     position: fixed; z-index: 200;
@@ -43,7 +43,7 @@ export const DATETIME_PICKER_STYLES = `
     background: #F8FAFC; color: #172033; font-family: inherit; font-size: 0.82rem; font-weight: 600;
     cursor: pointer; transition: border-color 150ms ease;
   }
-  .df-dtp-select:hover, .df-dtp-select:focus { border-color: #2563EB; outline: none; }
+  .df-dtp-select:hover, .df-dtp-select:focus { border-color: #157A5C; outline: none; }
   .df-dtp-nav { display: flex; align-items: center; gap: 4px; }
   .df-dtp-nav-btn {
     width: 30px; height: 30px; border-radius: 999px; border: 1px solid #E2E8F0;
@@ -51,7 +51,7 @@ export const DATETIME_PICKER_STYLES = `
     display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem;
     transition: all 150ms ease;
   }
-  .df-dtp-nav-btn:hover { background: #EFF6FF; border-color: #93C5FD; color: #2563EB; }
+  .df-dtp-nav-btn:hover { background: #ECFDF5; border-color: #6EE7B7; color: #157A5C; }
 
   .df-dtp-weekdays {
     display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center;
@@ -70,11 +70,11 @@ export const DATETIME_PICKER_STYLES = `
     cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
     position: relative; transition: background 140ms ease, color 140ms ease, border-color 140ms ease, transform 100ms ease;
   }
-  .df-dtp-day:hover:not(:disabled):not(.selected) { background: #EFF6FF; color: #1D4ED8; }
+  .df-dtp-day:hover:not(:disabled):not(.selected) { background: #ECFDF5; color: #157A5C; }
   .df-dtp-day:active:not(:disabled) { transform: scale(0.95); }
   .df-dtp-day.outside { color: #94A3B8; font-weight: 400; }
-  .df-dtp-day.today:not(.selected) { border-color: #93C5FD; color: #2563EB; font-weight: 700; }
-  .df-dtp-day.selected { background: #2563EB; color: #FFFFFF; font-weight: 600; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3); }
+  .df-dtp-day.today:not(.selected) { border-color: #6EE7B7; color: #157A5C; font-weight: 700; }
+  .df-dtp-day.selected { background: #157A5C; color: #FFFFFF; font-weight: 600; box-shadow: 0 2px 8px rgba(21, 122, 92, 0.3); }
   .df-dtp-day:disabled { color: #CBD5E1; background: #F8FAFC; cursor: not-allowed; text-decoration: line-through; }
 
   .df-dtp-time {
@@ -94,7 +94,7 @@ export const DATETIME_PICKER_STYLES = `
     font-size: 0.76rem; font-weight: 700; color: #475569; background: transparent;
     cursor: pointer; transition: all 150ms ease;
   }
-  .df-dtp-ampm-btn.active { background: #2563EB; color: #FFFFFF; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.25); }
+  .df-dtp-ampm-btn.active { background: #157A5C; color: #FFFFFF; box-shadow: 0 1px 4px rgba(21, 122, 92, 0.25); }
 
   .df-dtp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1; min-height: 0; }
   .df-dtp-col {
@@ -109,8 +109,8 @@ export const DATETIME_PICKER_STYLES = `
     font-size: 0.82rem; font-weight: 500; font-variant-numeric: tabular-nums;
     cursor: pointer; transition: background 140ms ease, color 140ms ease;
   }
-  .df-dtp-slot:hover:not(.selected) { background: #EFF6FF; color: #1D4ED8; }
-  .df-dtp-slot.selected { background: #2563EB; color: #FFFFFF; font-weight: 600; }
+  .df-dtp-slot:hover:not(.selected) { background: #ECFDF5; color: #157A5C; }
+  .df-dtp-slot.selected { background: #157A5C; color: #FFFFFF; font-weight: 600; }
 
   .df-dtp-foot {
     border-top: 1px solid #E2E8F0; padding: 10px 14px; background: #FFFFFF;
@@ -122,8 +122,8 @@ export const DATETIME_PICKER_STYLES = `
     cursor: pointer; transition: all 140ms ease;
   }
   .df-dtp-foot-btn:hover { background: #F1F5F9; border-color: #CBD5E1; }
-  .df-dtp-foot-btn.primary { background: #2563EB; border-color: #2563EB; color: #FFFFFF; }
-  .df-dtp-foot-btn.primary:hover { background: #1D4ED8; }
+  .df-dtp-foot-btn.primary { background: #157A5C; border-color: #157A5C; color: #FFFFFF; }
+  .df-dtp-foot-btn.primary:hover { background: #122D24; }
 
   @media (max-width: 560px) {
     .df-dtp-body { flex-direction: column; }
