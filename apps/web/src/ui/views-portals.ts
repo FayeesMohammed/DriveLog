@@ -646,16 +646,7 @@ export const PORTAL_VIEWS_SCRIPT = `
       '<div class="page-header">' +
         '<div>' +
           '<h1>Pickup and Drop Tracking</h1>' +
-          '<p>Interactive OpenStreetMap route calculation, address search, and verified live GPS tracking • Session <strong>' + esc(trk.id) + '</strong></p>' +
-        '</div>' +
-        '<div class="toolbar">' +
-          '<span class="pill ' + statusTone + '">' + fmtEnum(trk.status) + '</span>' +
-          '<span class="pill ' + sigTone + '">GPS: ' + fmtEnum(ui.gpsError ? 'PERMISSION_DENIED' : trk.signalState) + '</span>' +
-          (canControlTrip && !trk.isActiveTrip ? '<button class="btn primary" onclick="startRealTrackingTrip()">▶ Start Tracking</button>' : '') +
-          (canControlTrip && trk.isActiveTrip && !['PASSENGER_PICKED_UP', 'IN_TRANSIT', 'APPROACHING_DROPOFF', 'ARRIVED_AT_DROPOFF'].includes(trk.status)
-            ? '<button class="btn primary" onclick="confirmTripPickup()">✓ Confirm Pickup</button>' : '') +
-          (canControlTrip && trk.isActiveTrip ? '<button class="btn" style="background:#16A34A;border-color:#16A34A;color:#fff;font-weight:600;" onclick="confirmTripDropoff()">🏁 Confirm Drop-off</button>' : '') +
-          (canControlTrip && trk.isActiveTrip ? '<button class="btn danger" onclick="stopRealTrackingTrip()">⏹ Stop Tracking</button>' : '') +
+          '<p>Interactive OpenStreetMap route calculation and address search.</p>' +
         '</div>' +
       '</div>' +
 
@@ -712,9 +703,8 @@ export const PORTAL_VIEWS_SCRIPT = `
           : '') +
       '</div>' +
 
-      '<div class="grid-4">' +
+      '<div class="grid-3">' +
         '<div class="card"><div class="kpi-label">Planned Distance</div><div class="kpi-value tabular">' + (activeRoute ? fmtMeters(activeRoute.distanceMeters) : 'Unavailable') + '</div><div class="sub">Duration: ' + (activeRoute ? fmtSeconds(activeRoute.durationSeconds) : '—') + '</div></div>' +
-        '<div class="card"><div class="kpi-label">Remaining & ETA</div><div class="kpi-value text-primary tabular">' + fmtSeconds(trk.etaSeconds) + '</div><div class="sub tabular">Remaining: ' + fmtMeters(trk.remainingDistanceMeters) + '</div></div>' +
         '<div class="card"><div class="kpi-label">Actual Travelled</div><div class="kpi-value tabular">' + fmtMeters(trk.travelledDistanceMeters) + '</div><div class="sub">' + (trk.latestLocation && trk.latestLocation.speed ? 'Speed: ' + Math.round(trk.latestLocation.speed * 3.6) + ' km/h' : 'Speed: —') + '</div></div>' +
         '<div class="card"><div class="kpi-label">Vehicle & GPS Signal</div><div class="kpi-value" style="font-size:1rem;">' + esc(trk.vehicleReg || 'Assigned Vehicle') + '</div><div class="sub tabular">' + (trk.latestLocation ? 'Updated ' + fmtIST(trk.latestLocation.timestamp) + (trk.latestLocation.accuracy ? ' (±' + Math.round(trk.latestLocation.accuracy) + 'm)' : '') : 'No GPS sample yet') + '</div></div>' +
       '</div>' +
