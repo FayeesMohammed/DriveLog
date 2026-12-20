@@ -223,7 +223,7 @@ export const PORTAL_VIEWS_SCRIPT = `
         '<div class="card interactive" onclick="navigate(\\'courses\\')">' +
           '<div class="kpi-label"><span>Course Progress</span><span class="pill info">' + pct + '%</span></div>' +
           '<div class="kpi-value">' + stu.lessonsCompleted + ' / ' + stu.lessonsTotal + '</div>' +
-          '<div class="progress-track" style="margin-top:6px;"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+          '<div style="margin-top:4px;">' + renderDriveFlowCarLoader({ mode: 'determinate', size: 'sm', progress: pct, surface: 'white', label: '' }) + '</div>' +
         '</div>' +
         '<div class="card interactive" onclick="navigate(\\'scheduling\\')">' +
           '<div class="kpi-label"><span>Next Upcoming Lesson</span></div>' +
@@ -247,12 +247,7 @@ export const PORTAL_VIEWS_SCRIPT = `
 
       '<div class="card">' +
         '<div class="card-head"><h2>7-Stage Licence Lifecycle Progress</h2><span class="pill ' + (stu.licenceStage === 'COMPLETED' ? 'success' : 'info') + '">' + fmtEnum(stu.licenceStage) + '</span></div>' +
-        '<div class="stepper">' +
-          LICENCE_STAGES.map((st, idx) => {
-            const cls = idx < curIdx ? 'done' : idx === curIdx ? 'current' : '';
-            return '<div class="step-node ' + cls + '"><div class="step-dot">' + (idx < curIdx ? '✓' : idx + 1) + '</div><div class="step-label">' + st.label + '</div></div>';
-          }).join('') +
-        '</div>' +
+        renderRoadProgressTimeline(LICENCE_STAGES, curIdx, 'Your licence journey from enquiry to DL issuance') +
       '</div>' +
 
       '<div class="card">' +

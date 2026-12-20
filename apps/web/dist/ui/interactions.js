@@ -152,6 +152,20 @@ export const INTERACTIONS_SCRIPT = `
     }
   }
 
+  function toggleQuickActionMenu(ev) {
+    if (ev) ev.stopPropagation();
+    const menu = document.getElementById('quick-action-menu');
+    if (menu) menu.classList.toggle('open');
+  }
+  function closeQuickActionMenu() {
+    const menu = document.getElementById('quick-action-menu');
+    if (menu) menu.classList.remove('open');
+  }
+  document.addEventListener('click', (e) => {
+    const wrap = e.target && e.target.closest ? e.target.closest('.quick-action-wrap') : null;
+    if (!wrap) closeQuickActionMenu();
+  });
+
   function navigate(page) {
     if (appState.page === 'tracking' && page !== 'tracking') cleanupLeafletMap();
     appState.page = page;
@@ -410,7 +424,13 @@ export const INTERACTIONS_SCRIPT = `
       if (!e) return closeDrawer();
       titleEl.textContent = e.fullName;
       subEl.textContent = fmtEnum(e.source) + ' • ' + e.phone + ' • ' + fmtEnum(e.status);
+      const enqStageIdx = e.status === 'CONVERTED' ? 2 : (e.status === 'TRIAL_SCHEDULED' || e.status === 'READY_TO_ADMIT') ? 1 : 0;
       bodyEl.innerHTML = '' +
+        renderRoadProgressTimeline(
+          [{ key: 'ENQ', label: 'Enquiry' }, { key: 'TRIAL', label: 'Trial / Review' }, { key: 'ADMIT', label: 'Admitted' }],
+          enqStageIdx,
+          'Enquiry Conversion Progress'
+        ) +
         '<div class="card"><h3>Follow-Up Timeline</h3>' +
           (e.followUps.length ? e.followUps.map((f) => '<div style="padding:8px 0;border-bottom:1px solid var(--border);"><div class="sub tabular">' + fmtIST(f.at) + ' • ' + fmtEnum(f.channel) + '</div><div>' + esc(f.note) + '</div></div>').join('') : '<div class="sub">No follow-ups logged yet.</div>') +
           '<div style="display:flex;gap:8px;margin-top:10px;">' +
@@ -453,7 +473,9 @@ export const INTERACTIONS_SCRIPT = `
       const invs = appState.invoices.filter((i) => i.learnerId === l.id);
       titleEl.textContent = l.fullName;
       subEl.textContent = l.phone + ' • ' + (l.email || 'No email') + ' • ' + fmtEnum(l.licenceStage);
+      const curStageIdx = Math.max(0, LICENCE_STAGES.findIndex((s) => s.key === l.licenceStage));
       bodyEl.innerHTML = '' +
+        renderRoadProgressTimeline(LICENCE_STAGES, curStageIdx, '7-Stage Licence Progress') +
         '<div class="card"><h3>Course Progress (' + l.lessonsCompleted + ' / ' + l.lessonsTotal + ' lessons)</h3>' +
           '<div class="progress-track" style="margin-bottom:8px;"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
           '<div class="sub">Instructor: <strong>' + esc(inst ? inst.fullName : '—') + '</strong> • Mock Test Readiness: <strong>' + l.mockReadiness + '%</strong></div>' +
@@ -843,23 +865,38 @@ export const INTERACTIONS_SCRIPT = `
 
   function openCourseModal(id) {
     const existing = id ? getCourse(id) : null;
-    showDynamicModal(existing ? 'Edit Course / Product' : 'Add Course / Product', '' +
+    const featsText = existing && Array.isArray(existing.features) ? existing.features.join('\\n') : '';
+    showDynamicModal(existing ? 'Edit Course / Product' : 'Create Plan / Course', '' +
       '<form onsubmit="submitCourseModal(event, \\'' + (id || '') + '\\')">' +
         '<div class="form-grid">' +
-          '<div class="form-group"><label>Product Code *</label><input class="text-input" id="m-crs-code" required value="' + esc(existing ? existing.code : '') + '" placeholder="LMV-AUTO-15" /></div>' +
+          '<div class="form-group"><label>Product Code *</label><input class="text-input" id="m-crs-code" required value="' + esc(existing ? existing.code : '') + '" placeholder="LMV-20" /></div>' +
           '<div class="form-group"><label>Product Type</label><select class="select-input" id="m-crs-type">' +
             ['COURSE_PACKAGE', 'EXTRA_LESSON', 'REFRESHER_LESSON', 'TRIAL_LESSON', 'LICENCE_SERVICE', 'ADD_ON'].map((t) => '<option value="' + t + '" ' + (existing && existing.productType === t ? 'selected' : '') + '>' + fmtEnum(t) + '</option>').join('') +
           '</select></div>' +
         '</div>' +
-        '<div class="form-group"><label>Name *</label><input class="text-input" id="m-crs-name" required value="' + esc(existing ? existing.name : '') + '" /></div>' +
+        '<div class="form-group"><label>Course / Plan Name *</label><input class="text-input" id="m-crs-name" required value="' + esc(existing ? existing.name : '') + '" placeholder="e.g. Complete Car + Licence Bundle" /></div>' +
         '<div class="form-grid">' +
-          '<div class="form-group"><label>Lesson Count *</label><input class="text-input" id="m-crs-cnt" type="number" required value="' + (existing ? existing.lessonCount : 15) + '" /></div>' +
+          '<div class="form-group"><label>Lesson Count *</label><input class="text-input" id="m-crs-cnt" type="number" required value="' + (existing ? existing.lessonCount : 20) + '" /></div>' +
           '<div class="form-group"><label>Duration (mins) *</label><input class="text-input" id="m-crs-dur" type="number" required value="' + (existing ? existing.durationMins : 45) + '" /></div>' +
         '</div>' +
         '<div class="form-grid">' +
           '<div class="form-group"><label>Base Price (₹) *</label><input class="text-input" id="m-crs-base" type="number" required value="' + (existing ? existing.basePrice : 8000) + '" /></div>' +
           '<div class="form-group"><label>GST %</label><input class="text-input" id="m-crs-gst" type="number" required value="' + (existing ? existing.gstPercent : 18) + '" /></div>' +
         '</div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>Pass-Through Govt Fee (₹)</label><input class="text-input" id="m-crs-govt" type="number" min="0" value="' + (existing && existing.govtFee ? existing.govtFee : 0) + '" /></div>' +
+          '<div class="form-group"><label>Status &amp; Highlight</label><div style="display:flex;gap:12px;align-items:center;height:36px;">' +
+            '<label style="display:flex;gap:5px;align-items:center;font-size:0.82rem;margin:0;"><input type="checkbox" id="m-crs-active" ' + (!existing || existing.active ? 'checked' : '') + ' /> Active</label>' +
+            '<label style="display:flex;gap:5px;align-items:center;font-size:0.82rem;margin:0;"><input type="checkbox" id="m-crs-popular" ' + (existing && existing.isPopular ? 'checked' : '') + ' /> Popular</label>' +
+          '</div></div>' +
+        '</div>' +
+        '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;">' +
+          '<label style="display:flex;gap:5px;align-items:center;font-size:0.8rem;"><input type="checkbox" id="m-crs-dual" ' + (!existing || existing.requiresDualControl ? 'checked' : '') + ' /> Dual Control</label>' +
+          '<label style="display:flex;gap:5px;align-items:center;font-size:0.8rem;"><input type="checkbox" id="m-crs-sim" ' + (existing && existing.includesSimulator ? 'checked' : '') + ' /> Simulator</label>' +
+          '<label style="display:flex;gap:5px;align-items:center;font-size:0.8rem;"><input type="checkbox" id="m-crs-theory" ' + (!existing || existing.includesTheory ? 'checked' : '') + ' /> Theory Prep</label>' +
+          '<label style="display:flex;gap:5px;align-items:center;font-size:0.8rem;"><input type="checkbox" id="m-crs-lic" ' + (!existing || existing.requiresLicenceTrack ? 'checked' : '') + ' /> Licence Service</label>' +
+        '</div>' +
+        '<div class="form-group"><label>Included Features (one per line, optional)</label><textarea class="textarea-input" id="m-crs-feats" rows="3" placeholder="20 On-Road Practical Sessions&#10;RTO Mock Test Access&#10;LL &amp; DL Paperwork Support">' + esc(featsText) + '</textarea></div>' +
         '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button type="button" class="btn" onclick="closeDynamicModal()">Cancel</button><button type="submit" class="btn primary">Save Product</button></div>' +
       '</form>'
     );
@@ -868,6 +905,8 @@ export const INTERACTIONS_SCRIPT = `
     ev.preventDefault();
     const basePrice = Number(document.getElementById('m-crs-base').value || 0);
     const gstPercent = Number(document.getElementById('m-crs-gst').value || 18);
+    const govtFee = Number(document.getElementById('m-crs-govt')?.value || 0);
+    const rawFeats = (document.getElementById('m-crs-feats')?.value || '').split(/\\r?\\n/).map((s) => s.trim()).filter(Boolean);
     const payload = {
       code: document.getElementById('m-crs-code').value.trim(),
       name: document.getElementById('m-crs-name').value.trim(),
@@ -876,12 +915,15 @@ export const INTERACTIONS_SCRIPT = `
       durationMins: Number(document.getElementById('m-crs-dur').value || 45),
       basePrice,
       gstPercent,
+      govtFee,
       totalPrice: Math.round(basePrice * (1 + gstPercent / 100)),
-      requiresDualControl: true,
-      includesSimulator: false,
-      includesTheory: true,
-      requiresLicenceTrack: true,
-      active: true,
+      requiresDualControl: Boolean(document.getElementById('m-crs-dual')?.checked),
+      includesSimulator: Boolean(document.getElementById('m-crs-sim')?.checked),
+      includesTheory: Boolean(document.getElementById('m-crs-theory')?.checked),
+      requiresLicenceTrack: Boolean(document.getElementById('m-crs-lic')?.checked),
+      isPopular: Boolean(document.getElementById('m-crs-popular')?.checked),
+      active: Boolean(document.getElementById('m-crs-active')?.checked),
+      features: rawFeats,
     };
     if (id) {
       const idx = appState.courses.findIndex((c) => c.id === id);
@@ -902,7 +944,7 @@ export const INTERACTIONS_SCRIPT = `
             updatedAt: new Date().toISOString(),
           });
         }
-        appState.courses[idx] = { ...prev, ...payload, active: prev.active };
+        appState.courses[idx] = { ...prev, ...payload };
       }
     } else {
       appState.courses.push({ id: 'crs-' + Date.now(), ...payload });
@@ -1399,7 +1441,7 @@ export const INTERACTIONS_SCRIPT = `
     if (!inv) return;
     const l = getLearner(inv.learnerId);
     showDynamicModal('GST Tax Receipt — ' + inv.invoiceNumber, '' +
-      '<div style="border:1px solid var(--border);border-radius:10px;padding:18px;background:#fff;">' +
+      '<div style="border:1px solid var(--border);border-radius:10px;padding:18px;background:var(--surface-elevated);">' +
         '<div style="display:flex;justify-content:space-between;margin-bottom:12px;">' +
           '<div><strong style="font-size:1.05rem;">' + esc(getActiveSchoolName()) + '</strong><div class="sub">HQ Branch • GSTIN: 29ABCDE1234F1Z5</div></div>' +
           '<div style="text-align:right;"><span class="pill success">PAID RECEIPT</span><div class="sub tabular" style="margin-top:4px;">' + fmtIST(inv.paidAt || inv.issuedAt) + '</div></div>' +
@@ -1786,6 +1828,163 @@ export const INTERACTIONS_SCRIPT = `
     if (btn) btn.textContent = isPw ? '🙈' : '👁';
   }
 
+  let povRafId = null;
+  let povResizeHandler = null;
+
+  function stopAuthPovCanvas() {
+    if (povRafId) {
+      cancelAnimationFrame(povRafId);
+      povRafId = null;
+    }
+    if (povResizeHandler) {
+      window.removeEventListener('resize', povResizeHandler);
+      povResizeHandler = null;
+    }
+  }
+
+  function initAuthPovCanvas() {
+    const canvas = document.getElementById('auth-pov-canvas');
+    if (!canvas || !canvas.getContext) return;
+    stopAuthPovCanvas();
+    const ctx = canvas.getContext('2d');
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let w = 0, h = 0;
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.max(1, Math.floor(w * dpr));
+      canvas.height = Math.max(1, Math.floor(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    povResizeHandler = resize;
+    window.addEventListener('resize', povResizeHandler);
+
+    const clouds = [
+      { x: 0.14, y: 0.18, r: 90, s: 0.008 },
+      { x: 0.48, y: 0.13, r: 120, s: 0.006 },
+      { x: 0.80, y: 0.21, r: 85, s: 0.009 },
+    ];
+    let zOffset = 0;
+    let lastTs = performance.now();
+
+    function drawFrame(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+      if (!reduced) zOffset = (zOffset + dt * 0.42) % 1;
+
+      const horizonY = h * 0.44;
+      const vpX = w * 0.5;
+
+      // Sky gradient: Soft Sage Mist (#DCEADF) blending into golden-peach sunrise (#FCE4BE -> #F5C79B)
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+      skyGrad.addColorStop(0, '#DCEADF');
+      skyGrad.addColorStop(0.55, '#E9EBD6');
+      skyGrad.addColorStop(0.84, '#FCE4BE');
+      skyGrad.addColorStop(1, '#F5C79B');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, horizonY + 2);
+
+      // Soft sun glow at vanishing point
+      const sunGrad = ctx.createRadialGradient(vpX, horizonY, 8, vpX, horizonY, Math.max(w, h) * 0.34);
+      sunGrad.addColorStop(0, 'rgba(255, 240, 210, 0.92)');
+      sunGrad.addColorStop(0.35, 'rgba(252, 228, 190, 0.48)');
+      sunGrad.addColorStop(1, 'rgba(245, 199, 155, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.fillRect(0, 0, w, horizonY + 2);
+
+      // Translucent drifting morning clouds
+      for (const c of clouds) {
+        if (!reduced) c.x = (c.x + dt * c.s) % 1.25;
+        const cx = (c.x - 0.12) * w;
+        const cy = c.y * h;
+        ctx.fillStyle = 'rgba(252, 236, 212, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, c.r, c.r * 0.34, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + c.r * 0.52, cy + 6, c.r * 0.65, c.r * 0.24, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Ground terrain (muted botanical sage-pine)
+      const groundGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+      groundGrad.addColorStop(0, '#9EB9A6');
+      groundGrad.addColorStop(0.35, '#72947F');
+      groundGrad.addColorStop(1, '#3D5A4E');
+      ctx.fillStyle = groundGrad;
+      ctx.fillRect(0, horizonY, w, h - horizonY);
+
+      // Wide perspective highway anchored at bottom viewport edges
+      const roadHalfBottom = Math.max(w * 0.56, 460);
+      const roadHalfTop = Math.max(w * 0.022, 18);
+      ctx.fillStyle = '#253932';
+      ctx.beginPath();
+      ctx.moveTo(vpX - roadHalfTop, horizonY);
+      ctx.lineTo(vpX + roadHalfTop, horizonY);
+      ctx.lineTo(vpX + roadHalfBottom, h);
+      ctx.lineTo(vpX - roadHalfBottom, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle warm sunrise reflection along road center
+      const sheen = ctx.createLinearGradient(0, horizonY, 0, h);
+      sheen.addColorStop(0, 'rgba(245, 199, 155, 0.28)');
+      sheen.addColorStop(0.45, 'rgba(245, 199, 155, 0.06)');
+      sheen.addColorStop(1, 'rgba(18, 45, 36, 0.12)');
+      ctx.fillStyle = sheen;
+      ctx.fill();
+
+      // Crisp outer road edge lines
+      ctx.strokeStyle = 'rgba(235, 243, 238, 0.72)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(vpX - roadHalfTop * 0.92, horizonY);
+      ctx.lineTo(vpX - roadHalfBottom * 0.93, h);
+      ctx.moveTo(vpX + roadHalfTop * 0.92, horizonY);
+      ctx.lineTo(vpX + roadHalfBottom * 0.93, h);
+      ctx.stroke();
+
+      // Perspective rushing dashed center markings + passing roadside trees/posts
+      const slices = 14;
+      for (let i = 0; i < slices; i++) {
+        const rawT = (i + zOffset) / slices;
+        const p1 = Math.pow(rawT, 2.35);
+        const p2 = Math.pow(Math.min(1, rawT + 0.036), 2.35);
+        const y1 = horizonY + p1 * (h - horizonY);
+        const y2 = horizonY + p2 * (h - horizonY);
+        if (y2 <= horizonY + 1) continue;
+
+        const halfW1 = 1 + p1 * 5.5;
+        const halfW2 = 1 + p2 * 5.5;
+        ctx.fillStyle = 'rgba(252, 228, 190, ' + (0.25 + p1 * 0.65).toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.moveTo(vpX - halfW1, y1);
+        ctx.lineTo(vpX + halfW1, y1);
+        ctx.lineTo(vpX + halfW2, y2);
+        ctx.lineTo(vpX - halfW2, y2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Roadside marker posts & calm pine silhouettes
+        if (i % 2 === 0 && p1 > 0.03) {
+          const edgeOffset = roadHalfTop + p1 * (roadHalfBottom - roadHalfTop);
+          const postH = 4 + p1 * 38;
+          const postW = 1.5 + p1 * 4;
+          ctx.fillStyle = 'rgba(18, 45, 36, ' + (0.35 + p1 * 0.45).toFixed(2) + ')';
+          ctx.fillRect(vpX - edgeOffset - postW * 2.5, y1 - postH, postW, postH);
+          ctx.fillRect(vpX + edgeOffset + postW * 1.5, y1 - postH, postW, postH);
+        }
+      }
+
+      if (!reduced && !document.getElementById('auth-screen')?.classList.contains('hidden')) {
+        povRafId = requestAnimationFrame(drawFrame);
+      }
+    }
+
+    povRafId = requestAnimationFrame(drawFrame);
+  }
+
   async function initAuth() {
     populateIndianStates();
     loadSchoolDatalist();
@@ -1798,6 +1997,7 @@ export const INTERACTIONS_SCRIPT = `
       }
     } catch {}
     document.getElementById('auth-screen').classList.remove('hidden');
+    initAuthPovCanvas();
   }
 
   function updateSchoolBrandingUI() {
@@ -1818,9 +2018,9 @@ export const INTERACTIONS_SCRIPT = `
           if (!data || !Array.isArray(data.schools)) return;
           window.__allSchools = data.schools;
           sw.innerHTML =
-            '<option style="color:#0F172A;" value="ALL_SCHOOLS"' + (u.school_id === 'ALL_SCHOOLS' ? ' selected' : '') + '>All Driving Schools (Combined)</option>' +
+            '<option style="color:#14241E;" value="ALL_SCHOOLS"' + (u.school_id === 'ALL_SCHOOLS' ? ' selected' : '') + '>All Driving Schools (Combined)</option>' +
             data.schools.map((s) =>
-              '<option style="color:#0F172A;" value="' + esc(s.id) + '"' + (s.id === u.school_id ? ' selected' : '') + '>' + esc(s.school_name) + '</option>'
+              '<option style="color:#14241E;" value="' + esc(s.id) + '"' + (s.id === u.school_id ? ' selected' : '') + '>' + esc(s.school_name) + '</option>'
             ).join('');
           if (appState.page === 'dashboard') renderPage();
         }).catch(() => {});
@@ -1849,6 +2049,7 @@ export const INTERACTIONS_SCRIPT = `
   }
 
   function applyAuthenticatedUser(user) {
+    stopAuthPovCanvas();
     window.__authUser = user;
     try {
       const saved = localStorage.getItem(getStorageKey());
@@ -2238,6 +2439,7 @@ export const INTERACTIONS_SCRIPT = `
     updateSchoolBrandingUI();
     switchAuthMode('login');
     document.getElementById('auth-screen').classList.remove('hidden');
+    initAuthPovCanvas();
     toast('Signed out cleanly', 'success');
   }
 

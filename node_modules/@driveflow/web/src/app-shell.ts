@@ -31,7 +31,7 @@ export function renderDriveFlowHtml(): string {
       <div class="school-pill-body">
         <span class="portal-tag" id="portal-tag">ADMIN / OWNER PORTAL</span>
         <strong id="sidebar-school-name">DriveLog</strong>
-        <select id="super-school-switcher" class="select-input" style="display:none;width:100%;height:28px;font-size:0.75rem;margin:6px 0 4px;background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.2);" onchange="switchSuperAdminSchool(this.value)" aria-label="Switch Driving School"></select>
+        <select id="super-school-switcher" class="select-input" style="display:none;width:100%;height:28px;font-size:0.75rem;margin:6px 0 4px;background:rgba(228,240,232,0.1);color:#E4F0E8;border-color:rgba(228,240,232,0.22);" onchange="switchSuperAdminSchool(this.value)" aria-label="Switch Driving School"></select>
         <span>HQ Branch • Asia/Kolkata (IST)</span>
       </div>
     </div>
@@ -42,6 +42,7 @@ export function renderDriveFlowHtml(): string {
         <div class="sidebar-user-name" id="sidebar-user-name">Signed Out</div>
         <div class="sidebar-user-role" id="sidebar-user-role">Portal</div>
       </div>
+      <button type="button" class="btn btn-sm" style="height:26px;padding:0 8px;font-size:0.72rem;background:rgba(228,240,232,0.08);border-color:var(--nav-border);color:#E4F0E8;" onclick="logoutUser()" title="Sign out">Sign Out</button>
     </div>
     <div class="school-pill" id="demo-reset-wrap">
       <div class="school-pill-body" style="display:flex;justify-content:space-between;align-items:center;">
@@ -51,14 +52,14 @@ export function renderDriveFlowHtml(): string {
     </div>
   </aside>
 
-  <!-- Unified Seamless Log In / Sign Up Screen -->
+  <!-- Unified Frosted Log In / Sign Up Screen over First-Person POV Sunrise Road -->
   <div class="auth-screen" id="auth-screen" role="dialog" aria-modal="true" aria-label="DriveLog Authentication">
+    <canvas id="auth-pov-canvas" aria-hidden="true"></canvas>
     <div class="auth-hero-seamless">
       <div class="auth-wordmark">
-        <span class="brand-mark" style="background:var(--nav-bg);color:var(--cyan-highlight);">DL</span>
+        <span class="brand-mark" style="background:var(--pine-deep);color:var(--surface-elevated);border-color:var(--pine-border);">DL</span>
         <span>DriveLog</span>
       </div>
-      ${renderCarLoaderHtml({ size: 'lg', surface: 'alabaster', label: '' })}
     </div>
 
     <div class="auth-card" id="auth-card">
@@ -270,17 +271,9 @@ export function renderDriveFlowHtml(): string {
           <span class="kbd">⌘K</span>
         </button>
 
-        <button type="button" class="btn btn-sm danger" id="sos-topbar-btn" style="display:none;" onclick="openSosModal()">🛡️ SOS Emergency</button>
+        <button type="button" class="btn btn-sm danger" id="sos-topbar-btn" style="display:none;" onclick="openSosModal()">🛡️ SOS</button>
 
         <span class="topbar-school-pill" id="topbar-school-name" title="Active Driving School">DriveLog</span>
-
-        <div class="role-pill-wrap">
-          <span class="role-avatar" id="role-avatar">AD</span>
-          <span style="font-size:0.8rem;font-weight:600;color:var(--text);" id="topbar-role-label">Admin / Owner</span>
-          <span class="sub" id="topbar-user-label" style="font-size:0.75rem;padding-left:4px;border-left:1px solid var(--border);"></span>
-        </div>
-
-        <button class="btn btn-sm" onclick="logoutUser()" title="Sign out">Logout</button>
 
         <div class="notif-wrap">
           <button class="btn" onclick="toggleNotifPopover()" aria-label="Notifications">

@@ -64,46 +64,55 @@ export const ADMIN_VIEWS_SCRIPT = `
     const isSuper = Boolean(window.__authUser && window.__authUser.is_super_admin);
     const allSchools = Array.isArray(window.__allSchools) ? window.__allSchools : [];
     const activeSid = window.__authUser ? window.__authUser.school_id : '';
-    const superSchoolsCard = isSuper ? '<div class="card">' +
-      '<div class="card-head"><h2>All Driving Schools (' + allSchools.length + ')</h2>' +
-        '<div class="toolbar">' +
-          '<button class="btn btn-sm ' + (activeSid === 'ALL_SCHOOLS' ? 'primary' : '') + '" onclick="switchSuperAdminSchool(\\'ALL_SCHOOLS\\')">View All Combined</button>' +
-        '</div>' +
+    const pendingDocsCount = (appState.learners || []).filter((l) => (l.documents || []).some((d) => d.status === 'PENDING' || d.status === 'PENDING_VERIFICATION')).length;
+    const pendingVerifyInvs = appState.invoices.filter((i) => i.status === 'VERIFICATION_PENDING');
+    const pendingVerifyDocs = (appState.learners || []).filter((l) => (l.documents || []).some((d) => d.status === 'PENDING_VERIFICATION'));
+    const totalPendingVerifications = m.pendingVerifyCount + pendingDocsCount;
+
+    const superBanner = isSuper ? '<div class="card" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">' +
+      '<div><strong>Multi-School Directory (' + allSchools.length + ')</strong> <span class="sub">Switch schools from the sidebar or inspect all schools</span></div>' +
+      '<div class="toolbar">' +
+        '<button class="btn btn-sm ' + (activeSid === 'ALL_SCHOOLS' ? 'primary' : '') + '" onclick="switchSuperAdminSchool(\\'ALL_SCHOOLS\\')">View All Combined</button>' +
+        allSchools.slice(0, 4).map((s) => '<button class="btn btn-sm ' + (s.id === activeSid ? 'primary' : '') + '" onclick="switchSuperAdminSchool(\\'' + esc(s.id) + '\\')">' + esc(s.school_name) + '</button>').join('') +
       '</div>' +
-      (allSchools.length ? '<div class="table-wrap"><table><thead><tr><th>Driving School</th><th>City / State</th><th>RTO Reg No.</th><th>Owner / Contact</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
-        allSchools.map((s) => '<tr' + (s.id === activeSid ? ' style="background:var(--surface-subtle);"' : '') + '>' +
-          '<td><strong>' + esc(s.school_name) + '</strong><div class="sub">' + esc(s.address || '') + '</div></td>' +
-          '<td>' + esc([s.city_area, s.district, s.state].filter(Boolean).join(', ')) + '</td>' +
-          '<td class="tabular">' + esc(s.rto_registration_no || '—') + '</td>' +
-          '<td>' + esc(s.owner_name || '—') + '<div class="sub tabular">' + esc(s.phone || '') + '</div></td>' +
-          '<td><span class="pill success">' + esc(s.status || 'ACTIVE') + '</span></td>' +
-          '<td><button class="btn btn-sm ' + (s.id === activeSid ? 'primary' : '') + '" onclick="switchSuperAdminSchool(\\'' + esc(s.id) + '\\')">' + (s.id === activeSid ? 'Active' : 'Open School') + '</button></td>' +
-        '</tr>').join('') +
-      '</tbody></table></div>' : '<div class="sub">Loading driving schools...</div>') +
     '</div>' : '';
+
     const sosBanner = activeSos.length ? activeSos.map((s) =>
       '<div class="alert-box danger" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-width:2px;">' +
         '<div><strong>🚨 URGENT SOS ALERT:</strong> ' + esc(s.triggeredBy) + ' (' + fmtEnum(s.role) + ') — ' + fmtEnum(s.type) +
           (s.note ? ' • ' + esc(s.note) : '') +
-          '<div class="sub tabular" style="color:#991B1B;">Time: ' + fmtIST(s.createdAt) +
+          '<div class="sub tabular" style="color:var(--danger);">Time: ' + fmtIST(s.createdAt) +
           (s.lat ? ' • Location: <a href="https://www.openstreetmap.org/?mlat=' + s.lat + '&mlon=' + s.lng + '#map=16/' + s.lat + '/' + s.lng + '" target="_blank" rel="noopener noreferrer">' + s.lat.toFixed(4) + ', ' + s.lng.toFixed(4) + ' ↗</a>' : '') +
           '</div></div>' +
         '<button class="btn btn-sm danger" onclick="resolveSosAlert(\\'' + s.id + '\\')">✓ Mark Resolved</button>' +
       '</div>'
     ).join('') : '';
 
-    return sosBanner + superSchoolsCard + '' +
+    return sosBanner + superBanner + '' +
       '<div class="page-header">' +
         '<div>' +
           '<h1>Executive Overview</h1>' +
           '<p>' + rangeLabel + ' • Asia/Kolkata (IST)</p>' +
         '</div>' +
         '<div class="toolbar">' +
-          ['TODAY', 'THIS_WEEK', 'THIS_MONTH'].map((p) =>
-            '<button class="btn ' + (appState.preset === p ? 'active' : '') + '" onclick="setPreset(\\'' + p + '\\')">' + fmtEnum(p) + '</button>'
-          ).join('') +
+          '<div class="seg-track">' +
+            ['TODAY', 'THIS_WEEK', 'THIS_MONTH'].map((p) =>
+              '<button class="seg-btn ' + (appState.preset === p ? 'active' : '') + '" onclick="setPreset(\\'' + p + '\\')">' + fmtEnum(p) + '</button>'
+            ).join('') +
+          '</div>' +
           '<button class="btn" onclick="exportDashboardCsv()">⬇ Export CSV</button>' +
-          '<button class="btn primary" onclick="openShareSummary()">📤 Share Summary</button>' +
+          '<button class="btn" onclick="openShareSummary()">📤 Share Summary</button>' +
+          '<div class="quick-action-wrap">' +
+            '<button type="button" class="btn primary" onclick="toggleQuickActionMenu(event)">+ Quick Action ▾</button>' +
+            '<div class="quick-action-menu" id="quick-action-menu">' +
+              '<button type="button" class="quick-action-item" onclick="closeQuickActionMenu();openEnquiryModal()">📋 + New Enquiry</button>' +
+              '<button type="button" class="quick-action-item" onclick="closeQuickActionMenu();openAddLearnerModal()">🎓 + Add Learner</button>' +
+              '<button type="button" class="quick-action-item" onclick="closeQuickActionMenu();openAddInstructorModal()">🧑‍🏫 + Add Instructor</button>' +
+              '<button type="button" class="quick-action-item" onclick="closeQuickActionMenu();navigate(\\'instructors\\')">👥 Manage Instructors</button>' +
+              '<button type="button" class="quick-action-item" onclick="closeQuickActionMenu();openBookingModal()">📅 + Book Lesson</button>' +
+              '<button type="button" class="quick-action-item" onclick="closeQuickActionMenu();appState.financeTab=\\'UPI_SETTINGS\\';navigate(\\'finance\\')">📱 QR Settings</button>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
       '</div>' +
 
@@ -114,54 +123,25 @@ export const ADMIN_VIEWS_SCRIPT = `
           '<div class="sub">Pending Enquiries: <strong>' + activeEnq + '</strong></div>' +
         '</div>' +
         '<div class="card interactive" onclick="navigate(\\'licence\\')">' +
-          '<div class="kpi-label"><span>LL Theory (1st Attempt)</span><span class="pill success">RTO</span></div>' +
-          '<div class="kpi-value text-success">' + m.llRate + '</div>' +
-          '<div class="sub">' + m.llSub + '</div>' +
-        '</div>' +
-        '<div class="card interactive" onclick="navigate(\\'licence\\')">' +
-          '<div class="kpi-label"><span>DL Practical (1st Attempt)</span><span class="pill success">RTO</span></div>' +
-          '<div class="kpi-value text-success">' + m.dlRate + '</div>' +
-          '<div class="sub">' + m.dlSub + '</div>' +
+          '<div class="kpi-label"><span>Pass Rates (1st Attempt)</span><span class="pill success">RTO</span></div>' +
+          '<div class="kpi-value text-success">' + m.llRate + ' / ' + m.dlRate + '</div>' +
+          '<div class="sub">LL Theory • DL Practical</div>' +
         '</div>' +
         '<div class="card interactive" onclick="navigate(\\'finance\\')">' +
-          '<div class="kpi-label"><span>Operating Revenue (Excl. GST)</span><span class="pill indigo">INR</span></div>' +
+          '<div class="kpi-label"><span>Operating Revenue (Excl. GST)</span><span class="pill success">INR</span></div>' +
           '<div class="kpi-value">' + fmtINR(m.opRev) + '</div>' +
-          '<div class="sub">GST Collected: <strong>' + fmtINR(m.gstCollected) + '</strong></div>' +
-        '</div>' +
-      '</div>' +
-
-      '<div class="grid-4">' +
-        '<div class="card">' +
-          '<div class="kpi-label"><span>Pass-Through Govt Fees</span></div>' +
-          '<div class="kpi-value text-warning">' + fmtINR(m.govtCollected) + '</div>' +
-          '<div class="sub">Pending Remittance: <strong>' + fmtINR(m.govtPending) + '</strong></div>' +
-        '</div>' +
-        '<div class="card interactive" onclick="appState.financeTab=\\'VERIFICATIONS\\';navigate(\\'finance\\')">' +
-          '<div class="kpi-label"><span>Payment Verifications</span>' + (m.pendingVerifyCount > 0 ? '<span class="pill warning">Action Needed</span>' : '<span class="pill success">Clear</span>') + '</div>' +
-          '<div class="kpi-value ' + (m.pendingVerifyCount > 0 ? 'text-warning' : '') + '">' + m.pendingVerifyCount + '</div>' +
-          '<div class="sub">GPay / UPI proofs awaiting review</div>' +
+          '<div class="sub">GST: <strong>' + fmtINR(m.gstCollected) + '</strong> • Govt Pending: <strong>' + fmtINR(m.govtPending) + '</strong></div>' +
         '</div>' +
         '<div class="card interactive" onclick="navigate(\\'fleet\\')">' +
-          '<div class="kpi-label"><span>Fleet Availability</span>' + (breakdowns > 0 ? '<span class="pill danger">' + breakdowns + ' Breakdown</span>' : '<span class="pill success">All Active</span>') + '</div>' +
-          '<div class="kpi-value">' + appState.vehicles.filter((v) => v.status === 'ACTIVE').length + ' / ' + appState.vehicles.length + '</div>' +
-          '<div class="sub">' + (disruptedCount > 0 ? disruptedCount + ' booking needs reassignment' : 'All scheduled vehicles ready') + '</div>' +
-        '</div>' +
-        '<div class="card">' +
-          '<div class="kpi-label"><span>Quick Actions</span></div>' +
-          '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:4px;">' +
-            '<button class="btn btn-sm primary" onclick="openEnquiryModal()">+ Enquiry</button>' +
-            '<button class="btn btn-sm" onclick="openAddLearnerModal()">+ Learner</button>' +
-            '<button class="btn btn-sm" onclick="openAddInstructorModal()">+ Add Instructor</button>' +
-            '<button class="btn btn-sm" onclick="navigate(\\'instructors\\')">Manage Instructors</button>' +
-            '<button class="btn btn-sm" onclick="openBookingModal()">+ Lesson</button>' +
-            '<button class="btn btn-sm" onclick="appState.financeTab=\\'UPI_SETTINGS\\';navigate(\\'finance\\')">QR Settings</button>' +
-          '</div>' +
+          '<div class="kpi-label"><span>Verifications &amp; Fleet</span>' + (totalPendingVerifications > 0 || breakdowns > 0 ? '<span class="pill warning">Attention</span>' : '<span class="pill success">Clear</span>') + '</div>' +
+          '<div class="kpi-value">' + totalPendingVerifications + ' / ' + appState.vehicles.filter((v) => v.status === 'ACTIVE').length + '</div>' +
+          '<div class="sub">Pending Checks • Active Vehicles (' + (disruptedCount > 0 ? disruptedCount + ' disrupted' : breakdowns + ' breakdown') + ')</div>' +
         '</div>' +
       '</div>' +
 
       '<div class="grid-2">' +
         '<div class="card">' +
-          '<div class="card-head"><h2>Revenue & Income Breakdown</h2><span class="sub">Excl. Govt Fees</span></div>' +
+          '<div class="card-head"><h2>Revenue &amp; Income Breakdown</h2><span class="sub">Excl. Govt Fees</span></div>' +
           Object.entries(m.byCategory).map(([k, v]) => {
             const pct = Math.round((v / maxCat) * 100);
             return '<div class="bar-row">' +
@@ -173,21 +153,40 @@ export const ADMIN_VIEWS_SCRIPT = `
         '</div>' +
 
         '<div class="card">' +
-          '<div class="card-head"><h2>Fleet Running Cost & Breakdowns</h2><button class="btn btn-sm" onclick="navigate(\\'fleet\\')">Manage Fleet →</button></div>' +
-          '<div class="table-wrap"><table><thead><tr><th>Vehicle</th><th>Cost / km</th><th>Disbursements</th><th>Status</th></tr></thead><tbody>' +
-          appState.vehicles.map((v) => {
-            const vDisb = appState.disbursements.filter((d) => d.vehicleId === v.id).reduce((s, d) => s + d.amount, 0);
-            const cpk = v.runningKmSinceLog > 0 ? (vDisb / v.runningKmSinceLog) : 0;
-            const tone = v.status === 'ACTIVE' ? 'success' : 'danger';
-            return '<tr class="clickable" onclick="openDrawer(\\'VEHICLE\\', \\'' + v.id + '\\')">' +
-              '<td><strong>' + esc(v.registrationNumber) + '</strong><div class="sub">' + esc(v.make + ' ' + v.model) + '</div></td>' +
-              '<td class="tabular">' + (cpk > 0 ? fmtINR(cpk) : '₹0.00') + '</td>' +
-              '<td class="tabular">' + fmtINR(vDisb) + '</td>' +
-              '<td><span class="pill ' + tone + '">' + fmtEnum(v.status) + '</span></td>' +
-            '</tr>';
-          }).join('') +
-          '</tbody></table></div>' +
+          '<div class="card-head"><h2>Pending Verifications Queue</h2><button class="btn btn-sm" onclick="appState.financeTab=\\'VERIFICATIONS\\';navigate(\\'finance\\')">Open Finance →</button></div>' +
+          (pendingVerifyInvs.length || pendingVerifyDocs.length ? '<div style="display:flex;flex-direction:column;gap:8px;">' +
+            pendingVerifyInvs.slice(0, 3).map((inv) => {
+              const l = getLearner(inv.learnerId);
+              return '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-elevated);gap:8px;">' +
+                '<div><strong>' + esc(inv.invoiceNumber) + '</strong> — ' + esc(l ? l.fullName : 'Learner') + '<div class="sub tabular">' + fmtINR(inv.grandTotal) + ' • UTR: ' + esc(inv.utrNumber || 'Submitted') + '</div></div>' +
+                '<button class="btn btn-sm primary" onclick="appState.financeTab=\\'VERIFICATIONS\\';navigate(\\'finance\\')">Verify</button>' +
+              '</div>';
+            }).join('') +
+            pendingVerifyDocs.slice(0, 3).map((l) =>
+              '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-elevated);gap:8px;">' +
+                '<div><strong>' + esc(l.fullName) + '</strong><div class="sub">Learner documents awaiting approval</div></div>' +
+                '<button class="btn btn-sm primary" onclick="openDrawer(\\'LEARNER\\', \\'' + l.id + '\\')">Verify</button>' +
+              '</div>'
+            ).join('') +
+          '</div>' : '<div class="empty-state" style="padding:24px;">All payment proofs and learner documents are verified.</div>') +
         '</div>' +
+      '</div>' +
+
+      '<div class="card">' +
+        '<div class="card-head"><h2>Fleet Running Cost &amp; Breakdowns</h2><button class="btn btn-sm" onclick="navigate(\\'fleet\\')">Manage Fleet →</button></div>' +
+        (appState.vehicles.length ? '<div class="table-wrap"><table><thead><tr><th>Vehicle</th><th>Cost / km</th><th>Disbursements</th><th>Status</th></tr></thead><tbody>' +
+        appState.vehicles.map((v) => {
+          const vDisb = appState.disbursements.filter((d) => d.vehicleId === v.id).reduce((s, d) => s + d.amount, 0);
+          const cpk = v.runningKmSinceLog > 0 ? (vDisb / v.runningKmSinceLog) : 0;
+          const tone = v.status === 'ACTIVE' ? 'success' : 'danger';
+          return '<tr class="clickable" onclick="openDrawer(\\'VEHICLE\\', \\'' + v.id + '\\')">' +
+            '<td><strong>' + esc(v.registrationNumber) + '</strong><div class="sub">' + esc(v.make + ' ' + v.model) + '</div></td>' +
+            '<td class="tabular">' + (cpk > 0 ? fmtINR(cpk) : '₹0.00') + '</td>' +
+            '<td class="tabular">' + fmtINR(vDisb) + '</td>' +
+            '<td><span class="pill ' + tone + '">' + fmtEnum(v.status) + '</span></td>' +
+          '</tr>';
+        }).join('') +
+        '</tbody></table></div>' : '<div class="empty-state" style="padding:20px;">No vehicles added yet. Add fleet vehicles to monitor Cost/km and breakdowns.</div>') +
       '</div>';
   }
 
@@ -305,30 +304,83 @@ export const ADMIN_VIEWS_SCRIPT = `
   }
 
   function renderAdminCourses() {
+    const cat = appState.courseCat || 'ALL';
+    const filtered = appState.courses.filter((c) => {
+      if (cat === 'ALL') return c.active;
+      if (cat === 'COURSE_ONLY') return c.productType === 'COURSE_PACKAGE' && !c.requiresLicenceTrack;
+      if (cat === 'WITH_LICENCE') return c.productType === 'COURSE_PACKAGE' && Boolean(c.requiresLicenceTrack);
+      if (cat === 'ADD_ONS') return c.productType !== 'COURSE_PACKAGE';
+      if (cat === 'INACTIVE') return !c.active;
+      return true;
+    });
+
     return '' +
       '<div class="page-header">' +
-        '<div><h1>Courses & Pricing</h1><p>Configure packages, extra lessons, refresher sessions, trial drives, and GST pricing.</p></div>' +
-        '<button class="btn primary" onclick="openCourseModal(null)">+ Add Product</button>' +
+        '<div><h1>Courses &amp; Pricing</h1><p>Configure active packages, licence-track bundles, add-ons, GST splits, and live learner pricing.</p></div>' +
+        '<div class="toolbar">' +
+          '<button class="btn primary" onclick="openCourseModal(null)">+ Create Plan / Course</button>' +
+        '</div>' +
       '</div>' +
-      '<div class="card"><div class="table-wrap"><table><thead><tr>' +
-        '<th>Code</th><th>Course / Product</th><th>Type</th><th>Lessons</th><th>Duration</th><th>Base Price</th><th>GST</th><th>Total (₹)</th><th>Dual Control</th><th>Status</th><th>Action</th>' +
-      '</tr></thead><tbody>' +
-      appState.courses.map((c) => '' +
-        '<tr>' +
-          '<td class="tabular"><strong>' + esc(c.code) + '</strong></td>' +
-          '<td><strong>' + esc(c.name) + '</strong><div class="sub">' + (c.includesSimulator ? 'Simulator + ' : '') + (c.includesTheory ? 'Theory Included' : 'Practical Only') + ' • ' + (c.requiresLicenceTrack ? 'Licence Track' : 'Non-Licence') + '</div></td>' +
-          '<td>' + fmtEnum(c.productType) + '</td>' +
-          '<td class="tabular">' + c.lessonCount + '</td>' +
-          '<td class="tabular">' + c.durationMins + ' mins</td>' +
-          '<td class="tabular">' + fmtINR(c.basePrice) + '</td>' +
-          '<td class="tabular">' + c.gstPercent + '%</td>' +
-          '<td class="tabular"><strong>' + fmtINR(c.totalPrice) + '</strong></td>' +
-          '<td>' + (c.requiresDualControl ? '<span class="pill info">Dual Control</span>' : 'Optional') + '</td>' +
-          '<td><button class="btn btn-sm ' + (c.active ? 'success' : '') + '" onclick="toggleCourseActive(\\'' + c.id + '\\')">' + (c.active ? 'Active' : 'Inactive') + '</button></td>' +
-          '<td><button class="btn btn-sm" onclick="openCourseModal(\\'' + c.id + '\\')">Edit</button></td>' +
-        '</tr>'
-      ).join('') +
-      '</tbody></table></div></div>' +
+
+      '<div class="toolbar">' +
+        '<div class="seg-track">' +
+          [
+            ['ALL', 'All Active Packages'],
+            ['COURSE_ONLY', 'Course Only'],
+            ['WITH_LICENCE', 'With Licence Service'],
+            ['ADD_ONS', 'Add-Ons & Refreshers'],
+            ['INACTIVE', 'Inactive (' + appState.courses.filter((c) => !c.active).length + ')'],
+          ].map(([k, lbl]) =>
+            '<button class="seg-btn ' + (cat === k ? 'active' : '') + '" onclick="appState.courseCat=\\'' + k + '\\';saveState(true);renderPage()">' + lbl + '</button>'
+          ).join('') +
+        '</div>' +
+      '</div>' +
+
+      (filtered.length ? '<div class="pricing-grid">' +
+        filtered.map((c) => {
+          const gstAmt = Math.round((Number(c.basePrice || 0) * Number(c.gstPercent || 0)) / 100);
+          const govtAmt = Number(c.govtFee || 0);
+          const features = Array.isArray(c.features) && c.features.length ? c.features : [
+            c.lessonCount + ' Practical Lessons (' + c.durationMins + ' mins each)',
+            c.requiresDualControl ? 'Dual-Control Safety Vehicle' : 'Standard Training Vehicle',
+            c.includesTheory ? 'RTO Theory & Mock Test Prep Included' : 'On-Road Practical Focus',
+            c.requiresLicenceTrack ? 'LL & DL Application Tracking' : 'Skill Refresher Certification',
+          ];
+          return '<div class="pricing-card ' + (c.isPopular ? 'popular ' : '') + (!c.active ? 'inactive' : '') + '">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+              '<span class="pill tabular">' + esc(c.code) + '</span>' +
+              '<div style="display:flex;gap:6px;align-items:center;">' +
+                (c.isPopular ? '<span class="popular-badge">Popular</span>' : '') +
+                '<span class="pill ' + (c.active ? 'success' : '') + '">' + (c.active ? 'Active' : 'Inactive') + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div>' +
+              '<h3 style="margin:0 0 2px;font-size:1.05rem;">' + esc(c.name) + '</h3>' +
+              '<div class="sub">' + fmtEnum(c.productType) + '</div>' +
+            '</div>' +
+            '<div>' +
+              '<div class="pricing-price">' + fmtINR(c.basePrice) + ' <span class="sub" style="font-size:0.78rem;font-weight:500;">Base Fee</span></div>' +
+              '<div class="sub tabular" style="margin-top:3px;">+ ' + c.gstPercent + '% GST (' + fmtINR(gstAmt) + ')' + (govtAmt > 0 ? ' + Govt Fee (' + fmtINR(govtAmt) + ')' : '') + ' = <strong>' + fmtINR(c.totalPrice + govtAmt) + '</strong></div>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              (c.requiresDualControl ? '<span class="pill info">Dual Control</span>' : '') +
+              (c.includesSimulator ? '<span class="pill">Simulator</span>' : '') +
+              (c.includesTheory ? '<span class="pill">Theory</span>' : '') +
+            '</div>' +
+            '<ul class="feature-list">' +
+              features.map((f) => '<li><span class="feature-check">✓</span><span>' + esc(f) + '</span></li>').join('') +
+            '</ul>' +
+            '<div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:space-between;align-items:center;">' +
+              '<div style="display:flex;gap:6px;">' +
+                '<button class="btn btn-sm" onclick="openCourseModal(\\'' + c.id + '\\')">Edit</button>' +
+                '<button class="btn btn-sm" onclick="toggleCourseActive(\\'' + c.id + '\\')">' + (c.active ? 'Deactivate' : 'Activate') + '</button>' +
+              '</div>' +
+              '<button class="btn btn-sm primary" onclick="openAddLearnerModal()">Assign</button>' +
+            '</div>' +
+          '</div>';
+        }).join('') +
+      '</div>' : '<div class="card"><div class="empty-state">No courses in this category yet. Click <strong>+ Create Plan / Course</strong> to add one.</div></div>') +
+
       '<div class="card"><div class="card-head"><h2>Course Price Change History Log</h2><span class="sub">Recorded automatically on every price edit (IST)</span></div>' +
         ((appState.coursePriceLogs || []).length ? '<div class="table-wrap"><table><thead><tr><th>Course</th><th>Previous Total</th><th>New Total</th><th>Updated By</th><th>Updated At (IST)</th></tr></thead><tbody>' +
           appState.coursePriceLogs.map((lg) => '<tr><td><strong>' + esc(lg.courseCode) + '</strong> — ' + esc(lg.courseName) + '</td><td class="tabular">' + fmtINR(lg.previousTotalPrice) + '</td><td class="tabular"><strong>' + fmtINR(lg.newTotalPrice) + '</strong></td><td>' + esc(lg.updatedBy) + '</td><td class="sub tabular">' + fmtIST(lg.updatedAt) + '</td></tr>').join('') +

@@ -77,10 +77,10 @@ export function renderCarLoaderHtml(opts = {}) {
     const progress = Math.max(0, Math.min(100, Number(opts.progress ?? 0)));
     const widthPx = size === 'sm' ? 150 : size === 'lg' ? 420 : 280;
     const heightPx = Math.round(widthPx * 0.34);
-    const bgFill = surface === 'dark' ? '#101B20' : surface === 'white' ? '#FFFFFF' : '#F6F6F3';
-    const inkStroke = surface === 'dark' ? '#E6ECEE' : '#14181A';
-    const accentStroke = surface === 'dark' ? '#00e1ff' : '#1AB4A2';
-    const roadStroke = surface === 'dark' ? '#1F3139' : '#D2D6D1';
+    const bgFill = surface === 'dark' ? '#122D24' : surface === 'white' ? '#EBF3EE' : '#DCEADF';
+    const inkStroke = surface === 'dark' ? '#E4F0E8' : '#14241E';
+    const accentStroke = surface === 'dark' ? '#F2C97D' : '#E06D3B';
+    const roadStroke = surface === 'dark' ? '#1F4437' : '#9EB9A6';
     const carOffset = mode === 'determinate' ? Math.round((progress / 100) * 194) : 72;
     const activeRoadWidth = mode === 'determinate' ? Math.max(8, carOffset + 24) : 0;
     return `<div class="df-car-loader surface-${surface}" role="status" aria-live="polite" aria-label="${opts.label ?? 'Loading'}">
@@ -145,10 +145,10 @@ export const CLIENT_CAR_LOADER_SCRIPT = `
     const widthPx = size === 'sm' ? 150 : size === 'lg' ? 420 : 280;
     const heightPx = Math.round(widthPx * 0.34);
 
-    const bgFill = surface === 'dark' ? '#101B20' : surface === 'white' ? '#FFFFFF' : '#F6F6F3';
-    const inkStroke = surface === 'dark' ? '#E6ECEE' : '#14181A';
-    const accentStroke = surface === 'dark' ? '#00e1ff' : '#1AB4A2';
-    const roadStroke = surface === 'dark' ? '#1F3139' : '#D2D6D1';
+    const bgFill = surface === 'dark' ? '#122D24' : surface === 'white' ? '#EBF3EE' : '#DCEADF';
+    const inkStroke = surface === 'dark' ? '#E4F0E8' : '#14241E';
+    const accentStroke = surface === 'dark' ? '#F2C97D' : '#E06D3B';
+    const roadStroke = surface === 'dark' ? '#1F4437' : '#9EB9A6';
 
     const carOffset = mode === 'determinate' ? Math.round((progress / 100) * 194) : 72;
     const activeRoadWidth = mode === 'determinate' ? Math.max(8, carOffset + 24) : 0;
@@ -181,6 +181,41 @@ export const CLIENT_CAR_LOADER_SCRIPT = `
         '</g>' +
       '</svg>' +
       (o.label ? '<div class="df-car-label">' + esc(o.label) + '</div>' : '') +
+    '</div>';
+  }
+
+  function renderRoadProgressTimeline(stages, currentIdx, subtitle) {
+    const list = Array.isArray(stages) ? stages : [];
+    const safeIdx = Math.max(0, Math.min(list.length - 1, Number(currentIdx || 0)));
+    const pct = list.length > 1 ? Math.round((safeIdx / (list.length - 1)) * 100) : 0;
+    const runnerCarSvg = '<svg width="46" height="24" viewBox="0 0 128 64" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<g class="df-car-body-grp">' +
+        '<path d="M10 46 L10 36 Q12 29 22 27 L34 14 Q39 10 48 10 L76 10 Q84 10 90 16 L101 27 L111 29 Q117 31 117 38 L117 46 Z" fill="#EBF3EE" stroke="#122D24" stroke-width="3.5" stroke-linejoin="round"/>' +
+        '<path d="M37 26 L45 15 L72 15 L83 26 Z" fill="#CDE0D2" stroke="#122D24" stroke-width="2.5" stroke-linejoin="round"/>' +
+        '<line x1="20" y1="36" x2="104" y2="36" stroke="#E06D3B" stroke-width="3" stroke-linecap="round"/>' +
+        '<rect x="52" y="4" width="14" height="6" rx="2" fill="#E06D3B"/>' +
+      '</g>' +
+      '<circle cx="32" cy="48" r="10" fill="#EBF3EE" stroke="#122D24" stroke-width="3.2"/>' +
+      '<circle cx="32" cy="48" r="4" fill="#E06D3B"/>' +
+      '<circle cx="94" cy="48" r="10" fill="#EBF3EE" stroke="#122D24" stroke-width="3.2"/>' +
+      '<circle cx="94" cy="48" r="4" fill="#E06D3B"/>' +
+    '</svg>';
+
+    return '<div class="road-timeline-wrap">' +
+      (subtitle ? '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><span class="sub">' + esc(subtitle) + '</span><span class="pill warning">' + esc(list[safeIdx] ? list[safeIdx].label : '') + '</span></div>' : '') +
+      '<div class="road-track">' +
+        '<div class="road-fill" style="width:' + pct + '%;"></div>' +
+        '<div class="road-car-runner" style="left:' + pct + '%;">' + runnerCarSvg + '</div>' +
+      '</div>' +
+      '<div class="road-stops" style="grid-template-columns:repeat(' + Math.max(1, list.length) + ', minmax(0, 1fr));">' +
+        list.map((st, idx) => {
+          const cls = idx < safeIdx ? 'done' : idx === safeIdx ? 'current' : '';
+          return '<div class="road-stop ' + cls + '">' +
+            '<span class="road-stop-dot">' + (idx < safeIdx ? '✓' : (idx + 1)) + '</span>' +
+            '<span class="road-stop-lbl">' + esc(st.label) + '</span>' +
+          '</div>';
+        }).join('') +
+      '</div>' +
     '</div>';
   }
 `;
